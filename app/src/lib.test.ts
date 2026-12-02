@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextAt, openStatus } from "./lib.ts";
+import { nextAt, normalizeSearch, openStatus } from "./lib.ts";
 
 const week = (wd: string, sun = "Zatvorené"): [string, string][] =>
   ["Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"].map((d): [string, string] => [d, wd]).concat([["Nedeľa", sun]]);
@@ -39,4 +39,18 @@ test("nextAt picks the next occurrence", () => {
 
 test("missing restaurant hours are shown as unknown rather than closed", () => {
   assert.equal(openStatus({ hours: [] }, at(22, "12:00")).label, "Otváracie hodiny neuvedené");
+});
+
+test("openStatus parses ASCII hyphens and em-dashes in opening hours", () => {
+  assert.equal(openStatus({ hours: week("11:00 - 15:00") }, at(22, "12:30")).open, true);
+  assert.equal(openStatus({ hours: week("11:00-15:00") }, at(22, "10:00")).label, "Zatvorené · otvára o 11:00");
+  assert.equal(openStatus({ hours: week("11:00 — 15:00") }, at(22, "12:30")).open, true);
+  assert.equal(openStatus({ hours: week("20:00-04:00") }, at(23, "03:00")).label, "Otvorené do 04:00");
+});
+
+test("normalizeSearch strips Slovak diacritics and lowercases", () => {
+  assert.equal(normalizeSearch("Sviečková"), "svieckova");
+  assert.equal(normalizeSearch("Bryndzové halušky"), "bryndzove halusky");
+  assert.equal(normalizeSearch("Žilinská Ťažká Ďateľňa Ôsmy Ľad Ňufák"), "zilinska tazka datelna osmy lad nufak");
+  assert.equal(normalizeSearch("Sviečková").includes(normalizeSearch("SVIECKOVA")), true);
 });

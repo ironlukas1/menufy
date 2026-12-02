@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DAYS, restaurants as prototypeRestaurants, type Restaurant, type MenuItem } from "@/data/restaurants";
 import type { StoredMenu } from "@/data/owner";
 import { restaurantImageUrl, supabase } from "@/supabase";
@@ -76,14 +76,18 @@ function toRestaurant(row: PublicRestaurantRow): Restaurant {
 
 type CommunityRating = { slug: string; rating: number; rating_count: number };
 const Context = createContext<{ restaurants: Restaurant[]; loading: boolean; refresh: () => void } | null>(null);
+const FOCUS_REFRESH_COOLDOWN_MS = 60_000;
+
 export function RestaurantProvider({ children }: { children: ReactNode }) {
   const [liveRestaurants, setLiveRestaurants] = useState<Restaurant[]>([]);
   const [ratings, setRatings] = useState<CommunityRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const lastFetchRef = useRef(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     let live = true;
+    lastFetchRef.current = Date.now();
     void (async () => {
       try {
         const { data, error } = await supabase.rpc("restaurant_community_ratings");
@@ -107,8 +111,11 @@ export function RestaurantProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [revision]);
   useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    const onFocus = () => {
+      if (Date.now() - lastFetchRef.current >= FOCUS_REFRESH_COOLDOWN_MS) refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
   const value = useMemo(() => ({ restaurants: mergeRestaurants(prototypeRestaurants, liveRestaurants).map((restaurant) => {
     const rating = ratings.find((entry) => entry.slug === restaurant.slug);

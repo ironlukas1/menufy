@@ -90,7 +90,10 @@ export default function Detail() {
             )}
             {website && (
               <li>
-                <Icon name="globe" size={16} /> <a href={website}>{website}</a>
+                <Icon name="globe" size={16} />{" "}
+                <a href={website} target="_blank" rel="noopener noreferrer">
+                  {website}
+                </a>
               </li>
             )}
           </ul>
@@ -152,8 +155,8 @@ export default function Detail() {
             </div>
             {dailyFor(r, day).length === 0 && <p className="muted">Na tento deň zatiaľ nebolo zverejnené menu.</p>}
             <div className="menu-list flush">
-              {dailyFor(r, day).map((it) => (
-                <MenuRow key={it.name} item={it} />
+              {dailyFor(r, day).map((it, i) => (
+                <MenuRow key={`${it.name}-${i}`} item={it} />
               ))}
             </div>
             <p className="menu-note">{r.live ? "Menu zverejňuje reštaurácia." : "Denné menu sa aktualizuje automaticky každé ráno."}</p>
@@ -162,8 +165,8 @@ export default function Detail() {
         {tab === "standard" && r.standard.length === 0 && <p className="muted">Stále menu zatiaľ nebolo zverejnené.</p>}
         {tab === "standard" && (
           <div className="menu-list flush">
-            {r.standard.map((it) => (
-              <MenuRow key={it.name} item={it} />
+            {r.standard.map((it, i) => (
+              <MenuRow key={`${it.name}-${i}`} item={it} />
             ))}
           </div>
         )}

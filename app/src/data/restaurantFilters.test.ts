@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initialFilters } from "./filtersStorage.ts";
+import { initialFilters, MAX_PRICE } from "./filtersStorage.ts";
 import { matchesFilters } from "./restaurantFilters.ts";
 import type { Restaurant } from "./restaurants.ts";
 
@@ -39,4 +39,21 @@ test("search, allergens and favorites narrow the same set", () => {
   assert.equal(matchesFilters(withAllergen, { ...initialFilters, excluded: ["7"] }, "", []), false);
   assert.equal(matchesFilters(place(), { ...initialFilters, sort: "favorites" }, "", []), false);
   assert.equal(matchesFilters(place(), { ...initialFilters, sort: "favorites" }, "", ["ruzinovska"]), true);
+});
+
+test("search matches Slovak text regardless of diacritics", () => {
+  const dish = place({
+    daily: [[{ name: "Sviečková na smotane", desc: "", weight: "", allergens: [], price: 9, tag: "" }]],
+  });
+  assert.equal(matchesFilters(dish, initialFilters, "ruzinovska", []), true);
+  assert.equal(matchesFilters(dish, initialFilters, "svieckova", []), true);
+  assert.equal(matchesFilters(dish, initialFilters, "SVIEČKOVÁ", []), true);
+});
+
+test("maxPrice at MAX_PRICE acts as unlimited while lower values cap prices", () => {
+  const pricey = place({
+    daily: [[{ name: "Steak", desc: "", weight: "", allergens: [], price: MAX_PRICE + 5, tag: "" }]],
+  });
+  assert.equal(matchesFilters(pricey, { ...initialFilters, maxPrice: MAX_PRICE }, "", []), true);
+  assert.equal(matchesFilters(pricey, { ...initialFilters, maxPrice: MAX_PRICE - 1 }, "", []), false);
 });

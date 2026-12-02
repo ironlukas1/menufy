@@ -14,13 +14,16 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 
 export const fmtKm = (km: number) => km.toFixed(1).replace(".", ",") + " km";
 
+export const normalizeSearch = (s: string) =>
+  s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("sk");
+
 const toMin = (s: string) => {
   const [h, m] = s.trim().split(":").map(Number);
   return h * 60 + m;
 };
 
 const range = (r: Pick<Restaurant, "hours">, day: number) => {
-  const m = r.hours[day]?.[1].match(/(\d{1,2}:\d{2})\s*–\s*(\d{1,2}:\d{2})/);
+  const m = r.hours[day]?.[1].match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
   return m ? { from: toMin(m[1]), to: toMin(m[2]), fromLabel: m[1], toLabel: m[2] } : null;
 };
 

@@ -6,7 +6,7 @@ import SelectField from "@/components/SelectField";
 import MapPanel from "@/components/MapPanel";
 import { ALLERGEN_GROUPS, CUISINES, LOCATIONS } from "@/data/allergens";
 import { DAYS, dailyFor, type Restaurant } from "@/data/restaurants";
-import { CITY_CENTER, distanceKm } from "@/lib";
+import { CITY_CENTER, distanceKm, normalizeSearch } from "@/lib";
 import { initialFilters as initial, loadFilters, saveFilters, MAX_PRICE, type Filters } from "@/data/filtersStorage";
 import { matchesFilters } from "@/data/restaurantFilters";
 import { useRestaurants } from "@/proto/RestaurantContext";
@@ -41,14 +41,14 @@ function Search({
 }) {
   const { restaurants } = useRestaurants();
   const [focus, setFocus] = useState(false);
-  const q = query.trim().toLocaleLowerCase("sk");
-  const places = q ? restaurants.filter((r) => r.name.toLocaleLowerCase("sk").includes(q)).slice(0, 4) : [];
+  const q = normalizeSearch(query.trim());
+  const places = q ? restaurants.filter((r) => normalizeSearch(r.name).includes(q)).slice(0, 4) : [];
   const dishes = useMemo(() => {
     if (!q) return [];
     const seen = new Map<string, { name: string; place: string }>();
     restaurants.forEach((r) =>
       [...r.daily.flat(), ...r.standard].forEach((it) => {
-        if (it.name.toLocaleLowerCase("sk").includes(q) && !seen.has(it.name)) seen.set(it.name, { name: it.name, place: r.name });
+        if (normalizeSearch(it.name).includes(q) && !seen.has(it.name)) seen.set(it.name, { name: it.name, place: r.name });
       }),
     );
     return [...seen.values()].slice(0, 5);
@@ -135,6 +135,7 @@ export default function Browse() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [bannerOff, setBannerOff] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
+  const lastAppliedPositionRef = useRef<typeof userPosition>(null);
   const isIndex = loc.pathname === "/";
 
   const set = (p: Partial<Filters>) => {
@@ -170,8 +171,10 @@ export default function Browse() {
   }, [f]);
 
   useEffect(() => {
-    // A restored position must not overwrite filters the user saved earlier.
-    if (!userPosition || locationRestored) return;
+    // A restored position must not overwrite filters the user saved earlier,
+    // and background restaurant refreshes must not re-apply the same position.
+    if (!userPosition || locationRestored || lastAppliedPositionRef.current === userPosition || !restaurants.length) return;
+    lastAppliedPositionRef.current = userPosition;
     const near = restaurants.reduce((a, b) => (distanceKm(userPosition, a) <= distanceKm(userPosition, b) ? a : b));
     set({ city: near.city, district: "Všetky časti", sort: "distance" });
   }, [userPosition, locationRestored, restaurants]);
@@ -387,12 +390,7 @@ export default function Browse() {
               <option value="0">Akékoľvek hodnotenie</option>
               {[1, 2, 3, 4, 5].map((n) => (
                 <option key={n} value={n} label={n === 5 ? "5 hviezdičiek" : `${n} ${n === 1 ? "hviezdička" : "hviezdičky"} a viac`}>
-                  <span className="star-row" aria-hidden="true">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <Icon key={i} name="star" size={14} filled={i <= n} />
-                    ))}
-                  </span>
-                  {n === 5 ? "5" : `${n} a viac`}
+                  {n === 5 ? "★ 5" : `★ ${n} a viac`}
                 </option>
               ))}
             </SelectField>

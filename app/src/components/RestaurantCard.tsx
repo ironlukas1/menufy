@@ -4,7 +4,7 @@ import Icon from "./Icon";
 import { ALLERGENS } from "@/data/allergens";
 import { dailyFor, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
 import { deliveryLinkUrl, safeImageUrl } from "@/data/restaurantSettings";
-import { fmtKm, openStatus } from "@/lib";
+import { fmtKm, normalizeSearch, openStatus } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
 
 export function useFavorite(slug: string) {
@@ -76,12 +76,12 @@ export default function RestaurantCard({
   onHover?: (slug: string | null) => void;
 }) {
   const status = openStatus(r);
-  const q = query.trim().toLocaleLowerCase("sk");
+  const q = normalizeSearch(query.trim());
   const items = dailyFor(r, day).filter(
     (it) => it.price <= maxPrice && !it.allergens.some((a) => excluded.includes(String(a))),
   );
   const date = day === 0 ? "Dnes" : ["", "Piatok", "Pondelok", "Utorok"][day];
-  const hasHit = !!q && items.some((it) => it.name.toLocaleLowerCase("sk").includes(q));
+  const hasHit = !!q && items.some((it) => normalizeSearch(it.name).includes(q));
   const [open, setOpen] = useState(menuOpen || hasHit);
   useEffect(() => setOpen(menuOpen || hasHit), [menuOpen, hasHit]);
   const n = items.length;
@@ -162,8 +162,8 @@ export default function RestaurantCard({
       </button>
       {open && (
         <div className="menu-list">
-          {items.map((it) => (
-            <MenuRow key={it.name} item={it} hit={!!q && it.name.toLocaleLowerCase("sk").includes(q)} />
+          {items.map((it, i) => (
+            <MenuRow key={`${it.name}-${i}`} item={it} hit={!!q && normalizeSearch(it.name).includes(q)} />
           ))}
           {items.length === 0 && (
             <p className="menu-empty">

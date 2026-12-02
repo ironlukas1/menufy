@@ -30,3 +30,9 @@ credentials.json
 service-account*.json
 secrets*.json
 *secret*.env
+
+# OS and local agent files.
+.DS_Store
+.claude/worktrees/
+app/.agents/
+app/.claude/

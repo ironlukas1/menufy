@@ -5,7 +5,7 @@ import SelectField from "@/components/SelectField";
 import RestaurantCard from "@/components/RestaurantCard";
 import { DAYS } from "@/data/restaurants";
 import { useRestaurants } from "@/proto/RestaurantContext";
-import type { BrowseCtx } from "./Browse";
+import { MAX_PRICE, type BrowseCtx } from "./Browse";
 import { useProto } from "@/proto/ProtoContext";
 
 export default function Feed() {
@@ -54,7 +54,7 @@ export default function Feed() {
             r={r}
             day={f.day}
             excluded={f.excluded}
-            maxPrice={f.maxPrice}
+            maxPrice={f.maxPrice >= MAX_PRICE ? Infinity : f.maxPrice}
             query={query}
             distance={distance}
             selected={pinned === r.slug}

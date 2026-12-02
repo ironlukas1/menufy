@@ -1,6 +1,6 @@
 import { dailyFor, type Restaurant } from "./restaurants.ts";
-import { nextAt, openStatus } from "../lib.ts";
-import type { Filters } from "./filtersStorage.ts";
+import { nextAt, normalizeSearch, openStatus } from "../lib.ts";
+import { MAX_PRICE, type Filters } from "./filtersStorage.ts";
 
 // Shared by the result list and the map. Rating is applied separately so the
 // map can highlight matching markers and dim the rest instead of hiding them.
@@ -12,12 +12,13 @@ export const matchesFilters = (r: Restaurant, f: Filters, query: string, favorit
   if (f.openAt && !openStatus(r, nextAt(f.openAt)).open) return false;
   if (f.sort === "favorites" && !favorites.includes(r.slug)) return false;
 
-  const q = query.trim().toLocaleLowerCase("sk");
+  const q = normalizeSearch(query.trim());
+  const hasPriceCap = f.maxPrice < MAX_PRICE;
   const dayMenu = dailyFor(r, f.day);
   const items = (r.live && !dayMenu.length ? r.standard : dayMenu).filter(
-    (it) => it.price <= f.maxPrice && !it.allergens.some((a) => f.excluded.includes(String(a))),
+    (it) => (!hasPriceCap || it.price <= f.maxPrice) && !it.allergens.some((a) => f.excluded.includes(String(a))),
   );
   const publishesMenu = r.daily.some((d) => d.length) || r.standard.length > 0;
   if (!items.length && publishesMenu) return false;
-  return !q || r.name.toLocaleLowerCase("sk").includes(q) || items.some((it) => it.name.toLocaleLowerCase("sk").includes(q));
+  return !q || normalizeSearch(r.name).includes(q) || items.some((it) => normalizeSearch(it.name).includes(q));
 };

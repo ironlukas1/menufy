@@ -26,7 +26,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            backend/pnpm-lock.yaml
 
       - name: Guard client-exposed secret names
         # Inspect only the names referenced by checked-in workflows. Secret
@@ -55,6 +57,12 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
           pnpm build
+
+      - name: Test and typecheck backend
+        run: |
+          pnpm --dir backend install --frozen-lockfile
+          pnpm --dir backend test
+          pnpm --dir backend typecheck
 
       - name: Stage release
         run: |
@@ -115,6 +123,7 @@ jobs:
             exit 1
           fi
           grep -qi '^x-content-type-options: nosniff' <<<"$api_headers"
-          api_status=$(curl -sS --retry 3 --retry-connrefused -o /dev/null -w '%{http_code}' "$url/api/v1/health" || true)
-          echo "API /api/v1/health HTTP status: ${api_status:-none}"
+          api_status=$(curl -fsS --retry 5 --retry-connrefused --retry-delay 3 -o /dev/null -w '%{http_code}' "$url/api/v1/health")
+          test "$api_status" = "200"
+          echo "API /api/v1/health HTTP status: $api_status"
           echo "Deployment verification passed"
