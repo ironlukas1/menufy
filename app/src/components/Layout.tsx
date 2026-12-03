@@ -12,10 +12,11 @@ const links = [
   { to: "/settings", label: "Nastavenia", icon: "settings", auth: false, end: false },
 ] as const;
 
-function Brand() {
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const loc = useLocation();
   const toTop = () => {
     if (loc.pathname === "/") window.scrollTo({ top: 0, behavior: "smooth" });
+    onNavigate?.();
   };
   return (
     <Link to="/" className="top-brand" aria-label="menufy – domov" onClick={toTop}>
@@ -36,6 +37,20 @@ function TopBar() {
   useEffect(() => {
     setOpen(false);
   }, [loc.pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -59,53 +74,56 @@ function TopBar() {
   }, [loc.pathname, loc.search]);
 
   return (
-    <header className="top-bar">
-      <div className="top-bar-inner">
-        <Brand />
-        <nav className="top-nav" aria-label="Hlavná navigácia" ref={navRef}>
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
-              {l.label}
-            </NavLink>
-          ))}
-          <span
-            className={`top-nav-indicator ${indicator.visible ? "visible" : ""} ${indicator.ready ? "ready" : ""}`}
-            style={{ left: indicator.left, width: indicator.width }}
-            aria-hidden="true"
-          />
-        </nav>
-        <div className="top-actions">
-          {loggedIn ? (
-            <Link to="/settings" className="top-avatar" aria-label="Môj účet">
-              <Icon name="user" size={18} />
-            </Link>
-          ) : (
-            <Link to="/login" className="top-signin">
-              <Icon name="user" size={17} /> Prihlásiť sa
-            </Link>
-          )}
-          <button
-            className="top-burger"
-            onClick={() => setOpen(true)}
-            aria-label="Otvoriť menu"
-            aria-expanded={open}
-          >
-            <Icon name="menu" size={22} />
-          </button>
+    <>
+      <header className="top-bar">
+        <div className="top-bar-inner">
+          <Brand />
+          <nav className="top-nav" aria-label="Hlavná navigácia" ref={navRef}>
+            {links.map((l) => (
+              <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
+                {l.label}
+              </NavLink>
+            ))}
+            <span
+              className={`top-nav-indicator ${indicator.visible ? "visible" : ""} ${indicator.ready ? "ready" : ""}`}
+              style={{ left: indicator.left, width: indicator.width }}
+              aria-hidden="true"
+            />
+          </nav>
+          <div className="top-actions">
+            {loggedIn ? (
+              <Link to="/settings" className="top-avatar" aria-label="Môj účet">
+                <Icon name="user" size={18} />
+              </Link>
+            ) : (
+              <Link to="/login" className="top-signin">
+                <Icon name="user" size={17} /> Prihlásiť sa
+              </Link>
+            )}
+            <button
+              className="top-burger"
+              onClick={() => setOpen(true)}
+              aria-label="Otvoriť menu"
+              aria-expanded={open}
+            >
+              <Icon name="menu" size={22} />
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
+      {/* Keep this outside the blurred header; backdrop-filter would otherwise constrain the fixed overlay to the header. */}
       {open && (
         <div className="drawer-backdrop" onClick={() => setOpen(false)}>
-          <aside className="drawer" onClick={(e) => e.stopPropagation()} aria-label="Menu">
+          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-head">
-              <Brand />
+              <Brand onNavigate={() => setOpen(false)} />
               <button onClick={() => setOpen(false)} aria-label="Zavrieť menu">
                 <Icon name="close" size={20} />
               </button>
             </div>
             {links.map((l) => (
-              <NavLink key={l.to} to={l.to} end={l.end} className="drawer-link">
+              <NavLink key={l.to} to={l.to} end={l.end} className="drawer-link" onClick={() => setOpen(false)}>
                 <Icon name={l.icon} size={19} /> {l.label}
               </NavLink>
             ))}
@@ -113,7 +131,7 @@ function TopBar() {
               {loggedIn ? (
                 <span className="drawer-user">{email}</span>
               ) : (
-                <Link to="/login" className="btn-primary">
+                <Link to="/login" className="btn-primary" onClick={() => setOpen(false)}>
                   Prihlásiť sa
                 </Link>
               )}
@@ -121,7 +139,7 @@ function TopBar() {
           </aside>
         </div>
       )}
-    </header>
+    </>
   );
 }
 
