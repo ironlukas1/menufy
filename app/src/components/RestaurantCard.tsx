@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
 import { ALLERGENS } from "@/data/allergens";
-import { dailyFor, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
+import { dailyFor, DAYS, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
 import { deliveryLinkUrl, safeImageUrl } from "@/data/restaurantSettings";
 import { fmtKm, normalizeSearch, openStatus } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
+import { t } from "@/data/i18n";
 
 export function useFavorite(slug: string) {
   const { loggedIn, favorites, toggleFavorite } = useProto();
@@ -22,12 +23,13 @@ export function useFavorite(slug: string) {
 
 export function HeartButton({ slug }: { slug: string }) {
   const { active, toggle } = useFavorite(slug);
+  const { language } = useProto();
   return (
     <button
       className={`favorite ${active ? "selected" : ""}`}
       onClick={toggle}
       aria-pressed={active}
-      aria-label={active ? "Odstrániť z obľúbených" : "Pridať do obľúbených"}
+      aria-label={t(active ? "Odstrániť z obľúbených" : "Pridať do obľúbených", language)}
     >
       <Icon name="heart" size={20} filled={active} />
     </button>
@@ -35,9 +37,10 @@ export function HeartButton({ slug }: { slug: string }) {
 }
 
 export function MenuRow({ item, hit }: { item: MenuItem; hit?: boolean }) {
+  const { language } = useProto();
   const allergenNames = item.allergens.map((code) => {
     const allergen = ALLERGENS.find((a) => a.code === String(code));
-    return allergen ? `${allergen.code}. ${allergen.name}` : String(code);
+    return allergen ? `${allergen.code}. ${t(allergen.name, language)}` : String(code);
   });
   return (
     <div className={`menu-item ${hit ? "hit" : ""}`}>
@@ -46,7 +49,7 @@ export function MenuRow({ item, hit }: { item: MenuItem; hit?: boolean }) {
         <h4>{item.name}</h4>
         <p className="meal-desc">{item.desc}</p>
         <p>
-          {item.weight} <i /> Alergény: {allergenNames.length ? allergenNames.join(", ") : "–"}
+          {item.weight} <i /> {t("Alergény", language)}: {allergenNames.length ? allergenNames.join(", ") : "–"}
         </p>
       </div>
       <strong className="price">{formatPrice(item.price)}</strong>
@@ -75,12 +78,15 @@ export default function RestaurantCard({
   menuOpen?: boolean;
   onHover?: (slug: string | null) => void;
 }) {
+  const { language } = useProto();
   const status = openStatus(r);
   const q = normalizeSearch(query.trim());
   const items = dailyFor(r, day).filter(
     (it) => it.price <= maxPrice && !it.allergens.some((a) => excluded.includes(String(a))),
   );
-  const date = day === 0 ? "Dnes" : ["", "Piatok", "Pondelok", "Utorok"][day];
+  const date = day === 0 ? t("Dnes", language) : language === "en"
+    ? new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date(`${DAYS[day].date}T12:00:00`))
+    : DAYS[day].short;
   const hasHit = !!q && items.some((it) => normalizeSearch(it.name).includes(q));
   const [open, setOpen] = useState(menuOpen || hasHit);
   useEffect(() => setOpen(menuOpen || hasHit), [menuOpen, hasHit]);
@@ -101,13 +107,13 @@ export default function RestaurantCard({
       onMouseLeave={onHover && (() => onHover(null))}
     >
       <div className="restaurant-top">
-        <Link to={`/restaurant/${r.slug}`} className="card-img" aria-label={`Detail ${r.name}`}>
-          {image && <img src={image} alt={`Jedlo z reštaurácie ${r.name}`} loading="lazy" />}
+      <Link to={`/restaurant/${r.slug}`} className="card-img" aria-label={`${t("Detail reštaurácie", language)} ${r.name}`}>
+          {image && <img src={image} alt={`${t("Jedlo z reštaurácie", language)} ${r.name}`} loading="lazy" />}
         </Link>
         <div className="restaurant-info">
           <div className="restaurant-title-row">
             <div>
-              <span className={`open-label ${status.open ? "" : "closed"}`}>{status.label}</span>
+              <span className={`open-label ${status.open ? "" : "closed"}`}>{language === "en" ? (status.open ? "Open" : "Closed") : status.label}</span>
               <h3>
                 <Link to={`/restaurant/${r.slug}`}>{r.name}</Link>
               </h3>
@@ -117,47 +123,47 @@ export default function RestaurantCard({
           </div>
           <div className="restaurant-meta">
             {showRating && (
-              <Link className="rating" to={`/restaurant/${r.slug}#reviews`} title="Hodnotenie členov menufy">
-                <Icon name="star" size={16} filled /> <strong>{r.rating.toFixed(1).replace(".", ",")}</strong>
+              <Link className="rating" to={`/restaurant/${r.slug}#reviews`} title={t("Hodnotenie členov menufy", language)}>
+                <Icon name="star" size={16} filled /> <strong>{language === "en" ? r.rating.toFixed(1) : r.rating.toFixed(1).replace(".", ",")}</strong>
                 <em>({r.ratingCount})</em>
               </Link>
             )}
-            <Link to={`/restaurant/${r.slug}#location`} title="Zobraziť adresu">
+            <Link to={`/restaurant/${r.slug}#location`} title={t("Zobraziť adresu", language)}>
               <Icon name="location" size={15} /> {fmtKm(distance)}
             </Link>
             {r.delivery.available && (
               <span className="delivery-badge">
-                <Icon name="truck" size={17} /> Donáška
+                <Icon name="truck" size={17} /> {t("Donáška", language)}
               </span>
             )}
             {deliveryLinks.map((link) => (
               <a key={link.url} className="inline-link" href={link.url} target="_blank" rel="noopener noreferrer">
-                Objednať cez {link.name} <Icon name="arrow" size={14} />
+                {t("Objednať cez", language)} {link.name} <Icon name="arrow" size={14} />
               </a>
             ))}
           </div>
           <p className="detail-line">
-            <Link to={`/restaurant/${r.slug}#location`} title="Zobraziť adresu">
+            <Link to={`/restaurant/${r.slug}#location`} title={t("Zobraziť adresu", language)}>
               <Icon name="location" size={15} /> {r.address}
             </Link>
           </p>
           <p className="detail-line">
             {r.phone && (
-              <Link className="desktop-only phone-line" to={`/restaurant/${r.slug}#contact`} title="Zobraziť kontakt">
+              <Link className="desktop-only phone-line" to={`/restaurant/${r.slug}#contact`} title={t("Zobraziť kontakt", language)}>
                 <Icon name="phone" size={15} /> {r.phone}
                 <i />
               </Link>
             )}
-            <Link to={`/restaurant/${r.slug}#hours`} title="Zobraziť otváracie hodiny">
+            <Link to={`/restaurant/${r.slug}#hours`} title={t("Zobraziť otváracie hodiny", language)}>
               <Icon name="clock" size={15} /> {r.todayHours}
             </Link>
           </p>
         </div>
       </div>
       <button className={`menu-heading ${open ? "open" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>Denné menu</span>
+        <span>{t("Denné menu", language)}</span>
         <span className="menu-date">
-          {date} · {publishesMenu ? `${n} ${noun}` : "nezverejňuje"} <Icon name="chevron" size={16} />
+          {date} · {publishesMenu ? `${n} ${language === "en" ? (n === 1 ? "dish" : "dishes") : noun}` : t("nezverejňuje", language)} <Icon name="chevron" size={16} />
         </span>
       </button>
       {open && (
@@ -167,13 +173,13 @@ export default function RestaurantCard({
           ))}
           {items.length === 0 && (
             <p className="menu-empty">
-              {publishesMenu ? "Žiadne jedlo nevyhovuje filtrom." : "Denné menu nezverejňuje. Ponuku nájdete u donáškovej služby."}
+              {t(publishesMenu ? "Žiadne jedlo nevyhovuje filtrom." : "Denné menu nezverejňuje. Ponuku nájdete u donáškovej služby.", language)}
             </p>
           )}
         </div>
       )}
       <Link className="card-action" to={`/restaurant/${r.slug}`}>
-        Zobraziť detail reštaurácie <Icon name="arrow" size={17} />
+        {t("Zobraziť detail reštaurácie", language)} <Icon name="arrow" size={17} />
       </Link>
     </article>
   );

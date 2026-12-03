@@ -2,14 +2,18 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Navigate, useLocation } from "react-router";
 import { supabase } from "@/supabase";
 import { loadLocation, saveLocation } from "@/data/locationStorage";
+import { t } from "@/data/i18n";
 
 export type Theme = "system" | "light" | "dark";
+export type Language = "sk" | "en";
 
 type Proto = {
   loggedIn: boolean;
   authReady: boolean;
   signOut: () => void;
   theme: Theme;
+  language: Language;
+  setLanguage: (language: Language) => void;
   setTheme: (t: Theme) => void;
   dark: boolean;
   geo: "unknown" | "requesting" | "granted" | "denied";
@@ -83,6 +87,19 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   const stored = read("menufy-theme");
+  const [language, setLanguageState] = useState<Language>(read("menufy-language") === "en" ? "en" : "sk");
+  const setLanguage = (next: Language) => {
+    setLanguageState(next);
+    write("menufy-language", next);
+  };
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = language === "en" ? "menufy – daily menus near you" : "menufy – denné menu vo vašom okolí";
+    document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute(
+      "content",
+      language === "en" ? "Daily restaurant menus near you – menufy" : "Denné menu reštaurácií vo vašom okolí – menufy",
+    );
+  }, [language]);
   const [theme, setThemeState] = useState<Theme>(stored === "light" || stored === "dark" ? stored : "system");
   const savePrefs = (patch: Record<string, unknown>) => {
     if (userId) void supabase.from("preferences").upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() });
@@ -231,6 +248,8 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
     authReady,
     signOut,
     theme,
+    language,
+    setLanguage,
     setTheme,
     dark: theme === "dark" || (theme === "system" && systemDark),
     geo,
@@ -258,9 +277,9 @@ export function useProto() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { loggedIn, authReady } = useProto();
+  const { loggedIn, authReady, language } = useProto();
   const loc = useLocation();
-  if (!authReady) return <p className="page" role="status">Overujeme prihlásenie…</p>;
+  if (!authReady) return <p className="page" role="status">{t("Overujeme prihlásenie…", language)}</p>;
   if (!loggedIn) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   return <>{children}</>;
 }

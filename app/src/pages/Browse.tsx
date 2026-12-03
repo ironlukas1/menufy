@@ -11,6 +11,7 @@ import { initialFilters as initial, loadFilters, saveFilters, MAX_PRICE, type Fi
 import { matchesFilters } from "@/data/restaurantFilters";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { useProto } from "@/proto/ProtoContext";
+import { Localized, t } from "@/data/i18n";
 
 export type { Filters };
 export { MAX_PRICE };
@@ -40,6 +41,7 @@ function Search({
   onOpen: (slug: string) => void;
 }) {
   const { restaurants } = useRestaurants();
+  const { language } = useProto();
   const [focus, setFocus] = useState(false);
   const q = normalizeSearch(query.trim());
   const places = q ? restaurants.filter((r) => normalizeSearch(r.name).includes(q)).slice(0, 4) : [];
@@ -70,8 +72,8 @@ function Search({
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => setFocus(true)}
         onBlur={() => setTimeout(() => setFocus(false), 120)}
-        placeholder="Hľadať jedlo (napr. sviečková) alebo reštauráciu…"
-        aria-label="Hľadať jedlo alebo reštauráciu"
+        placeholder={t("Hľadať jedlo (napr. sviečková) alebo reštauráciu…", language)}
+        aria-label={t("Hľadať jedlo alebo reštauráciu", language)}
         role="combobox"
         aria-expanded={!!show}
       />
@@ -80,12 +82,12 @@ function Search({
           <Icon name="close" size={17} />
         </button>
       )}
-      <button type="submit" className="search-action">Hľadať</button>
+        <button type="submit" className="search-action">{t("Hľadať", language)}</button>
       {show && (
         <div className="search-menu" role="listbox">
           {places.length > 0 && (
             <>
-              <span className="search-group">Reštaurácie</span>
+              <span className="search-group">{t("Reštaurácie", language)}</span>
               {places.map((r) => (
                 <button key={r.slug} onMouseDown={() => onOpen(r.slug)} role="option">
                   <span>
@@ -98,7 +100,7 @@ function Search({
           )}
           {dishes.length > 0 && (
             <>
-              <span className="search-group">Jedlá</span>
+              <span className="search-group">{t("Jedlá", language)}</span>
               {dishes.map((d) => (
                 <button key={d.name} onMouseDown={() => setQuery(d.name, true)} role="option">
                   <span className="mini-logo dish">
@@ -106,7 +108,7 @@ function Search({
                   </span>
                   <span>
                     {d.name}
-                    <small>napr. {d.place}</small>
+                    <small>{t("napr.", language)} {d.place}</small>
                   </span>
                 </button>
               ))}
@@ -123,7 +125,7 @@ export default function Browse() {
   const { slug } = useParams();
   const nav = useNavigate();
   const loc = useLocation();
-  const { geo, favorites, userPosition, locationRestored, requestLocation } = useProto();
+  const { geo, favorites, userPosition, locationRestored, requestLocation, language } = useProto();
   const [f, setF] = useState<Filters>(loadFilters);
   const [pending, setPending] = useState<Filters | null>(null);
   const [draft, setDraft] = useState("");
@@ -228,7 +230,7 @@ export default function Browse() {
   const ctx: BrowseCtx = { f, set, query, setQuery, results, pinned, setPinned, reset, activeCount, setHovered };
 
   return (
-    <>
+    <Localized language={language}><>
       {isIndex && (
         <section className="hero">
           <div className="hero-bg">
@@ -236,9 +238,9 @@ export default function Browse() {
             <div className="hero-orb hero-orb-two" />
           </div>
           <div className="hero-inner">
-            <p className="eyebrow">Dobrý obed je bližšie, než si myslíte</p>
-            <h1>Čo si dáte dnes?</h1>
-            <p className="hero-copy">Objavte najlepšie denné menu vo vašom okolí. Čerstvé, prehľadné a bez zdĺhavého hľadania.</p>
+            <p className="eyebrow">{t("Dobrý obed je bližšie, než si myslíte", language)}</p>
+            <h1>{t("Čo si dáte dnes?", language)}</h1>
+            <p className="hero-copy">{t("Objavte najlepšie denné menu vo vašom okolí. Čerstvé, prehľadné a bez zdĺhavého hľadania.", language)}</p>
             <div className="search-controls">
               <Search
                 query={draft}
@@ -259,7 +261,7 @@ export default function Browse() {
                   onClick={requestLocation}
                 >
                   <Icon name="location" size={18} />
-                  {geo === "requesting" ? "Zisťujeme polohu…" : "Použiť moju polohu"}
+                  {t(geo === "requesting" ? "Zisťujeme polohu…" : "Použiť moju polohu", language)}
                 </button>
               )}
               <button
@@ -268,7 +270,7 @@ export default function Browse() {
                 aria-expanded={filtersOpen}
               >
                 <Icon name="filter" size={19} />
-                <span>Filtre</span>
+                <span>{t("Filtre", language)}</span>
                 {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
               </button>
             </div>
@@ -277,21 +279,21 @@ export default function Browse() {
       )}
 
       {isIndex && filtersOpen && (
-        <section className="filters-wrap open" aria-label="Filtre">
+        <section className="filters-wrap open" aria-label={t("Filtre", language)}>
           <div className="filters-heading">
             <div>
-              <strong>Filtrovať ponuku</strong>
-              <span>Prispôsobte si výsledky podľa vašich preferencií</span>
+              <strong>{t("Filtrovať ponuku", language)}</strong>
+              <span>{t("Prispôsobte si výsledky podľa vašich preferencií", language)}</span>
             </div>
-            <button onClick={closeFilters} aria-label="Zavrieť filtre">
+            <button onClick={closeFilters} aria-label={t("Zavrieť filtre", language)}>
               <Icon name="close" size={18} />
             </button>
           </div>
           <div className="primary-filters">
-            <SelectField icon="calendar" label="Deň" value={String(panel.day)} onChange={(v) => setPanel({ day: Number(v) })}>
+            <SelectField icon="calendar" label={t("Deň", language)} value={String(panel.day)} onChange={(v) => setPanel({ day: Number(v) })}>
               {DAYS.map((d, i) => (
                 <option key={d.label} value={i}>
-                  {d.label}
+                  {language === "en" ? new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "numeric" }).format(new Date(`${d.date}T12:00:00`)) : d.label}
                 </option>
               ))}
             </SelectField>
@@ -299,9 +301,9 @@ export default function Browse() {
               <button
                 type="button"
                 className="field-button"
-                aria-label="Mesto"
+                aria-label={t("Mesto", language)}
                 aria-haspopup="dialog"
-                title="Vyhľadať mesto podľa názvu alebo písmena"
+                title={t("Vyhľadať mesto podľa názvu alebo písmena", language)}
                 onClick={() => setCityOpen(true)}
               >
                 <Icon name="location" size={18} />
@@ -309,14 +311,14 @@ export default function Browse() {
                 <Icon name="chevron" size={16} />
               </button>
             </div>
-            <SelectField label="Mestská časť" value={panel.district} onChange={(v) => setPanel({ district: v })}>
+            <SelectField label={t("Mestská časť", language)} value={panel.district} onChange={(v) => setPanel({ district: v })}>
               {LOCATIONS[panel.city].map((d) => (
                 <option key={d}>{d}</option>
               ))}
             </SelectField>
           </div>
           <div className="filter-block">
-            <span className="filter-title">Kuchyňa</span>
+            <span className="filter-title">{t("Kuchyňa", language)}</span>
             <div className="chips">
               {CUISINES.map((c) => (
                 <button
@@ -327,19 +329,19 @@ export default function Browse() {
                     setPanel({ cuisines: panel.cuisines.includes(c) ? panel.cuisines.filter((x) => x !== c) : [...panel.cuisines, c] })
                   }
                 >
-                  {c}
+                  {t(c, language)}
                 </button>
               ))}
             </div>
           </div>
           <div className="filter-block">
             <span className="filter-title">
-              Bez alergénov <small>(vylúčiť jedlá obsahujúce)</small>
+              {t("Bez alergénov", language)} <small>{t("(vylúčiť jedlá obsahujúce)", language)}</small>
             </span>
             <div className="allergen-groups">
               {ALLERGEN_GROUPS.map((group) => (
                 <div className="allergen-group" key={group.name}>
-                  <span className="allergen-group-title">{group.name}</span>
+                  <span className="allergen-group-title">{t(group.name, language)}</span>
                   <div className="chips">
                     {group.allergens.map((a) => (
                       <button
@@ -354,7 +356,7 @@ export default function Browse() {
                           })
                         }
                       >
-                        {a.code}. {a.name}
+                        {a.code}. {t(a.name, language)}
                       </button>
                     ))}
                   </div>
@@ -365,7 +367,7 @@ export default function Browse() {
           <div className="advanced-filters">
             <label className="range-field">
               <span>
-                Max. cena: <strong>{panel.maxPrice >= MAX_PRICE ? "bez limitu" : `${panel.maxPrice} €`}</strong>
+                {t("Max. cena:", language)} <strong>{panel.maxPrice >= MAX_PRICE ? t("bez limitu", language) : `${panel.maxPrice} €`}</strong>
               </span>
               <input
                 type="range"
@@ -374,38 +376,38 @@ export default function Browse() {
                 step={1}
                 value={panel.maxPrice}
                 onChange={(e) => setPanel({ maxPrice: Number(e.target.value) })}
-                aria-label="Maximálna cena"
+                aria-label={t("Maximálna cena", language)}
               />
             </label>
-            <SelectField icon="clock" label="Otvorené o" value={panel.openAt} onChange={(v) => setPanel({ openAt: v })}>
-              <option value="">Kedykoľvek</option>
-              <option value="now">Teraz</option>
+            <SelectField icon="clock" label={t("Otvorené o", language)} value={panel.openAt} onChange={(v) => setPanel({ openAt: v })}>
+              <option value="">{t("Kedykoľvek", language)}</option>
+              <option value="now">{t("Teraz", language)}</option>
               {Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
             </SelectField>
-            <SelectField label="Hodnotenie" value={String(panel.minRating)} onChange={(v) => setPanel({ minRating: Number(v) })}>
-              <option value="0">Akékoľvek hodnotenie</option>
+            <SelectField label={t("Hodnotenie", language)} value={String(panel.minRating)} onChange={(v) => setPanel({ minRating: Number(v) })}>
+              <option value="0">{t("Akékoľvek hodnotenie", language)}</option>
               {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n} label={n === 5 ? "5 hviezdičiek" : `${n} ${n === 1 ? "hviezdička" : "hviezdičky"} a viac`}>
-                  {n === 5 ? "★ 5" : `★ ${n} a viac`}
+                <option key={n} value={n} label={language === "en" ? `${n}+ star${n === 1 ? "" : "s"}` : n === 5 ? "5 hviezdičiek" : `${n} ${n === 1 ? "hviezdička" : "hviezdičky"} a viac`}>
+                  {n === 5 ? "★ 5" : `★ ${n} ${language === "en" ? "and up" : "a viac"}`}
                 </option>
               ))}
             </SelectField>
             <label className="check-field">
               <input type="checkbox" checked={panel.delivery} onChange={(e) => setPanel({ delivery: e.target.checked })} />
               <span className="custom-check">{panel.delivery && <Icon name="check" size={14} />}</span>
-              <Icon name="truck" size={19} /> Len s donáškou
+              <Icon name="truck" size={19} /> {t("Len s donáškou", language)}
             </label>
           </div>
           <div className="filter-actions">
             <button className="reset-button" onClick={resetPanel}>
-              Zrušiť filtre
+              {t("Zrušiť filtre", language)}
             </button>
             <button className="btn-primary filter-apply" onClick={applyFilters}>
-              Použiť filtre <Icon name="check" size={16} />
+              {t("Použiť filtre", language)} <Icon name="check" size={16} />
             </button>
           </div>
         </section>
@@ -417,8 +419,8 @@ export default function Browse() {
             <div className="geo-banner" role="status">
               <Icon name="location" size={18} />
               <div>
-                <strong>Polohu nemáme k dispozícii</strong>
-                <span>Zobrazujeme okolie centra mesta. Vyberte mesto a mestskú časť v Filtroch.</span>
+                <strong>{t("Polohu nemáme k dispozícii", language)}</strong>
+                <span>{t("Zobrazujeme okolie centra mesta. Vyberte mesto a mestskú časť v Filtroch.", language)}</span>
               </div>
               <button
                 onClick={() => {
@@ -426,7 +428,7 @@ export default function Browse() {
                   setBannerOff(true);
                 }}
               >
-                Vybrať
+                {t("Vybrať", language)}
               </button>
             </div>
           )}
@@ -453,6 +455,6 @@ export default function Browse() {
           onClose={() => setCityOpen(false)}
         />
       )}
-    </>
+    </></Localized>
   );
 }

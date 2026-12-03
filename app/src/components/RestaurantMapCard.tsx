@@ -6,6 +6,7 @@ import type { Restaurant } from "@/data/restaurants";
 import { googleMapsUrl } from "@/data/restaurantSettings";
 import { CITY_CENTER } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
+import { Localized } from "@/data/i18n";
 
 const escapeHtml = (value: string | null | undefined) =>
   String(value ?? "").replace(/[&<>"']/g, (char) =>
@@ -36,16 +37,16 @@ function Center({ lat, lng }: { lat: number; lng: number }) {
 }
 
 export default function RestaurantMapCard({ restaurant }: { restaurant: Restaurant }) {
-  const { dark } = useProto();
+  const { dark, language } = useProto();
   const validCoords = Number.isFinite(restaurant.lat) && Number.isFinite(restaurant.lng);
   const lat = validCoords ? restaurant.lat : CITY_CENTER.lat;
   const lng = validCoords ? restaurant.lng : CITY_CENTER.lng;
   const position: [number, number] = [lat, lng];
   const mapsUrl = googleMapsUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${restaurant.name}, ${restaurant.address}`)}`);
-  const ratingLabel = Number.isFinite(restaurant.rating) ? restaurant.rating.toFixed(1).replace(".", ",") : "—";
+  const ratingLabel = Number.isFinite(restaurant.rating) ? language === "en" ? restaurant.rating.toFixed(1) : restaurant.rating.toFixed(1).replace(".", ",") : "—";
 
   return (
-    <section className="panel detail-map" id="location" aria-labelledby="location-heading">
+    <Localized language={language}><section className="panel detail-map" id="location" aria-labelledby="location-heading">
       <div className="panel-head">
         <h3 id="location-heading">Poloha</h3>
         {mapsUrl && (
@@ -70,6 +71,6 @@ export default function RestaurantMapCard({ restaurant }: { restaurant: Restaura
           <Center lat={lat} lng={lng} />
         </MapContainer>
       </div>
-    </section>
+    </section></Localized>
   );
 }

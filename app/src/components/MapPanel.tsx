@@ -5,6 +5,7 @@ import Icon from "./Icon";
 import type { Restaurant } from "@/data/restaurants";
 import { useProto } from "@/proto/ProtoContext";
 import { CITY_CENTER } from "@/lib";
+import { Localized, t } from "@/data/i18n";
 
 const escapeHtml = (value: string | null | undefined) =>
   String(value ?? "").replace(/[&<>"']/g, (char) =>
@@ -84,7 +85,7 @@ export default function MapPanel({
   setExpanded: (v: boolean) => void;
   onPick: (slug: string) => void;
 }) {
-  const { dark, geo, userPosition, locationError, requestLocation } = useProto();
+  const { dark, geo, userPosition, locationError, requestLocation, language } = useProto();
   const user = geo === "granted" ? userPosition : null;
   const ratingFilterOn = minRating > 0;
   const matchesRating = (r: Restaurant) => Math.round(r.rating) >= minRating;
@@ -119,19 +120,19 @@ export default function MapPanel({
   const openMap = () => setExpanded(true);
 
   return (
-    <aside className={`map-card ${expanded ? "expanded" : ""}`} aria-label="Mapa reštaurácií">
+    <Localized language={language}><aside className={`map-card ${expanded ? "expanded" : ""}`} aria-label={t("Mapa reštaurácií", language)}>
       <div className="map-header">
         <div>
-          <span>Mapa reštaurácií</span>
-          <small>{items.length} miest</small>
+          <span>{t("Mapa reštaurácií", language)}</span>
+          <small>{items.length} {t("miest", language)}</small>
         </div>
         {expanded ? (
-          <button className="map-close" onClick={() => setExpanded(false)} aria-label="Zavrieť mapu">
+          <button className="map-close" onClick={() => setExpanded(false)} aria-label={t("Zavrieť mapu", language)}>
             <Icon name="close" size={18} />
           </button>
         ) : (
           <button className="map-open-btn" onClick={openMap}>
-            <Icon name="map" size={16} /> Otvoriť mapu
+            <Icon name="map" size={16} /> {t("Otvoriť mapu", language)}
           </button>
         )}
       </div>
@@ -190,18 +191,18 @@ export default function MapPanel({
       </div>
       {expanded && <p className="map-tip" role="status">
         {geo === "requesting"
-          ? "Zisťujeme vašu polohu. Povoľte prístup v prehliadači."
-          : locationError ??
-            `${ratingFilterOn ? `Žlté markery zodpovedajú zvolenému hodnoteniu (${minRating}+). ` : ""}Nájazdom na marker zobrazíte celý názov, kliknutím reštauráciu vyfiltrujete.`}
+          ? t("Zisťujeme vašu polohu. Povoľte prístup v prehliadači.", language)
+          : locationError ? t(locationError, language)
+            : `${ratingFilterOn ? t("Žlté markery zodpovedajú zvolenému hodnoteniu", language) + ` (${minRating}+). ` : ""}${t("Nájazdom na marker zobrazíte celý názov, kliknutím reštauráciu vyfiltrujete.", language)}`}
         {geo !== "granted" && (
           <>
             {" "}
             <button type="button" className="inline-link plain" disabled={geo === "requesting"} onClick={requestLocation}>
-              {geo === "requesting" ? "Zisťujeme polohu…" : locationError ? "Skúsiť znova" : "Použiť moju polohu"}
+            {t(geo === "requesting" ? "Zisťujeme polohu…" : locationError ? "Skúsiť znova" : "Použiť moju polohu", language)}
             </button>
           </>
         )}
       </p>}
-    </aside>
+    </aside></Localized>
   );
 }

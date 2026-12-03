@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import Icon, { type IconName } from "@/components/Icon";
 import { useProto } from "@/proto/ProtoContext";
 import { supabase } from "@/supabase";
+import { Localized, t } from "@/data/i18n";
 
 type NoticeKind = "menu" | "offer" | "system";
 type Notice = {
@@ -40,7 +41,7 @@ function normalizeNotice(value: unknown): Notice | null {
 }
 
 export default function Notifications() {
-  const { userId } = useProto();
+  const { userId, language } = useProto();
   const [items, setItems] = useState<Notice[] | null>(null);
 
   useEffect(() => {
@@ -79,20 +80,20 @@ export default function Notifications() {
   if (!items) return <div className="page" />;
 
   return (
-    <div className="page">
+    <Localized language={language}><div className="page">
       <div className="page-head page-head-row">
         <div>
-          <p className="section-kicker">Centrum upozornení</p>
-          <h2>Upozornenia</h2>
+          <p className="section-kicker">{t("Centrum upozornení", language)}</p>
+          <h2>{t("Upozornenia", language)}</h2>
         </div>
         <div className="page-head-actions">
           {items.length > 0 && (
             <button className="btn-ghost" onClick={() => dismiss(items)}>
-              <Icon name="trash" size={16} /> Vymazať všetky
+              <Icon name="trash" size={16} /> {t("Vymazať všetky", language)}
             </button>
           )}
           <Link to="/settings#notifications" className="btn-ghost">
-            <Icon name="settings" size={16} /> Nastaviť upozornenia
+            <Icon name="settings" size={16} /> {t("Nastaviť upozornenia", language)}
           </Link>
         </div>
       </div>
@@ -106,21 +107,21 @@ export default function Notifications() {
               </span>
               <div>
                 <div className="notice-meta">
-                  <span className="menu-tag">{kind.label}</span>
+                  <span className="menu-tag">{t(kind.label, language)}</span>
                   <small>{n.time_label}</small>
                 </div>
                 <strong>{n.title}</strong>
                 <p>{n.body}</p>
                 {n.restaurant_slug && (
                   <Link to={`/restaurant/${n.restaurant_slug}`} className="inline-link">
-                    Zobraziť menu <Icon name="arrow" size={14} />
+                    {t("Zobraziť menu", language)} <Icon name="arrow" size={14} />
                   </Link>
                 )}
               </div>
               <button
                 className="notice-delete"
                 onClick={() => dismiss([n])}
-                aria-label={`Odstrániť upozornenie: ${n.title}`}
+                aria-label={`${t("Odstrániť upozornenie:", language)} ${n.title}`}
               >
                 <Icon name="trash" size={16} />
               </button>
@@ -133,10 +134,10 @@ export default function Notifications() {
           <span>
             <Icon name="bell" size={26} />
           </span>
-          <h3>Žiadne upozornenia</h3>
-          <p>Keď bude niečo nové, uvidíte to tu.</p>
+          <h3>{t("Žiadne upozornenia", language)}</h3>
+          <p>{t("Keď bude niečo nové, uvidíte to tu.", language)}</p>
         </div>
       )}
-    </div>
+    </div></Localized>
   );
 }

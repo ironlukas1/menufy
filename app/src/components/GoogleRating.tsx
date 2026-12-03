@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { googleMapsUrl, websiteUrl } from "@/data/restaurantSettings";
 import { stars } from "@/lib";
+import { useProto } from "@/proto/ProtoContext";
+import { Localized, t } from "@/data/i18n";
 
 type Rating = { name: string; rating: number | null; ratingCount: number; mapsUrl: string; attributions: { name: string; url: string | null }[] };
 
@@ -25,6 +27,7 @@ function normalizeRating(value: unknown): Rating | null {
 }
 
 export default function GoogleRating({ slug }: { slug: string }) {
+  const { language } = useProto();
   const [data, setData] = useState<Rating | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,15 +57,15 @@ export default function GoogleRating({ slug }: { slug: string }) {
   const safeRating = rating !== null ? Math.min(5, Math.max(0, rating)) : null;
   const count = data && Number.isFinite(data.ratingCount) ? data.ratingCount : 0;
   const mapsUrl = googleMapsUrl(data?.mapsUrl);
-  return <div className="rating-box google-rating-box" id="google-rating" aria-label="Hodnotenie z Google Maps">
+  return <Localized language={language}><div className="rating-box google-rating-box" id="google-rating" aria-label="Hodnotenie z Google Maps">
     <span className="google-maps-attribution" translate="no">Google Maps</span>
     {loading ? <p className="muted" role="status">Načítavame hodnotenie…</p> : data ? <>
-      <strong>{safeRating === null ? "—" : safeRating.toFixed(1).replace(".", ",")}</strong>
-      {safeRating !== null && <span className="rating-stars" aria-label={`${safeRating} z 5 hviezdičiek`}>{stars(safeRating)}</span>}
-      <small>{count > 0 ? `${count.toLocaleString("sk-SK")} hodnotení` : "Zatiaľ bez hodnotení"}</small>
+      <strong>{safeRating === null ? "—" : language === "en" ? safeRating.toFixed(1) : safeRating.toFixed(1).replace(".", ",")}</strong>
+      {safeRating !== null && <span className="rating-stars" aria-label={language === "en" ? `${safeRating} out of 5 stars` : `${safeRating} z 5 hviezdičiek`}>{stars(safeRating)}</span>}
+      <small>{count > 0 ? `${count.toLocaleString(language === "en" ? "en-US" : "sk-SK")} ${language === "en" ? (count === 1 ? "rating" : "ratings") : "hodnotení"}` : t("Zatiaľ bez hodnotení", language)}</small>
       {mapsUrl ? <a className="inline-link" href={mapsUrl} target="_blank" rel="noopener noreferrer">{data.name} ↗</a> : <span>{data.name}</span>}
       {data.attributions.map((entry, index) => <small key={index}>{entry.url ? <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.name}</a> : entry.name}</small>)}
       <a className="google-review-policy" href="https://support.google.com/contributionpolicy/answer/7400114" target="_blank" rel="noopener noreferrer">Ako Google kontroluje recenzie</a>
     </> : <><strong>—</strong><small>{error}</small>{canRetry && <button type="button" className="inline-link plain" onClick={() => setAttempt((value) => value + 1)}>Skúsiť znova</button>}</>}
-  </div>;
+  </div></Localized>;
 }

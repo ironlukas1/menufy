@@ -4,18 +4,19 @@ import RestaurantCard from "@/components/RestaurantCard";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { USER_POS, distanceKm } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
+import { Localized, t } from "@/data/i18n";
 
 export default function Saved() {
   const { restaurants } = useRestaurants();
-  const { favorites } = useProto();
+  const { favorites, language } = useProto();
   const list = restaurants.filter((r) => favorites.includes(r.slug));
 
   return (
-    <div className="page">
+    <Localized language={language}><div className="page">
       <div className="page-head">
-        <p className="section-kicker">Obľúbené</p>
-        <h2>Uložené reštaurácie</h2>
-        <p className="muted">{list.length} uložených</p>
+        <p className="section-kicker">{t("Obľúbené", language)}</p>
+        <h2>{t("Uložené reštaurácie", language)}</h2>
+        <p className="muted">{list.length} {t("uložených", language)}</p>
       </div>
       <div className="restaurant-list">
         {list.map((r) => (
@@ -26,14 +27,14 @@ export default function Saved() {
             <span>
               <Icon name="heart" size={26} />
             </span>
-            <h3>Zatiaľ nemáte žiadne obľúbené</h3>
-            <p>Kliknite na srdce pri reštaurácii a nájdete ju tu.</p>
+            <h3>{t("Zatiaľ nemáte žiadne obľúbené", language)}</h3>
+            <p>{t("Kliknite na srdce pri reštaurácii a nájdete ju tu.", language)}</p>
             <Link className="btn-primary" to="/">
-              Prezrieť menu
+              {t("Prezrieť menu", language)}
             </Link>
           </div>
         )}
       </div>
-    </div>
+    </div></Localized>
   );
 }

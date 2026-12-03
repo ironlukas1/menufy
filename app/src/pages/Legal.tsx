@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import Icon from "@/components/Icon";
+import { Localized } from "@/data/i18n";
+import { useProto } from "@/proto/ProtoContext";
 
 type Section = { id: string; title: string; body: ReactNode };
 
 const UPDATED = "19. 11. 2026";
 
 function LegalPage({ title, intro, sections, other }: { title: string; intro: string; sections: Section[]; other: { to: string; label: string } }) {
+  const { language } = useProto();
   const nav = useNavigate();
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <div className="page narrow legal-page">
+    <Localized language={language}><div className="page narrow legal-page">
       <button className="back-link" onClick={() => (history.length > 1 ? nav(-1) : nav("/settings"))}>
         <Icon name="back" size={17} /> Späť
       </button>
@@ -48,7 +51,7 @@ function LegalPage({ title, intro, sections, other }: { title: string; intro: st
       <p className="legal-other">
         Pozrite si aj <Link to={other.to}>{other.label}</Link>.
       </p>
-    </div>
+    </div></Localized>
   );
 }
 

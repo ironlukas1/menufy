@@ -9,8 +9,12 @@ import { deliveryLinkUrl, mailtoHref, safeImageUrl, telHref, websiteUrl } from "
 import { openStatus } from "@/lib";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import RestaurantReviews from "@/components/RestaurantReviews";
+import { Localized, t } from "@/data/i18n";
+import { useProto } from "@/proto/ProtoContext";
 
 export default function Detail() {
+  const { language } = useProto();
+  const tx = (value: string) => t(value, language);
   const { slug } = useParams();
   const { restaurants, loading } = useRestaurants();
   const r = restaurants.find((place) => place.slug === slug);
@@ -25,14 +29,14 @@ export default function Detail() {
     document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
   }, [hash, slug, hasRestaurant]);
 
-  if (!r && loading) return <p className="page" role="status">Načítavame reštauráciu…</p>;
+  if (!r && loading) return <p className="page" role="status">{tx("Načítavame reštauráciu…")}</p>;
 
   if (!r)
     return (
       <div className="empty-state">
-        <h3>Reštaurácia sa nenašla</h3>
+        <h3>{tx("Reštaurácia sa nenašla")}</h3>
         <Link className="btn-primary" to="/">
-          Späť na výsledky
+          {tx("Späť na výsledky")}
         </Link>
       </div>
     );
@@ -50,33 +54,33 @@ export default function Detail() {
   });
 
   return (
-    <article className="detail">
+    <Localized language={language}><article className="detail">
       <Link to="/" className="back-link">
-        <Icon name="back" size={17} /> Späť na výsledky
+        <Icon name="back" size={17} /> {tx("Späť na výsledky")}
       </Link>
 
       <div className="detail-head">
         <div className="detail-banner" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
         <div className="detail-id">
           <div className="detail-title">
-            <span className={`open-label ${status.open ? "" : "closed"}`}>{status.label}</span>
+            <span className={`open-label ${status.open ? "" : "closed"}`}>{language === "en" ? (status.label === "Otvorené" ? "Open" : status.label === "Zatvorené" ? "Closed" : status.label.replace("Zatvára o", "Closes at")) : status.label}</span>
             <h2>{r.name}</h2>
             <p className="restaurant-type">{r.tagline}</p>
-            <a className="inline-link" href="#google-rating">Hodnotenie z Google Maps ↓</a>
+            <a className="inline-link" href="#google-rating">{tx("Hodnotenie z Google Maps ↓")}</a>
           </div>
           <div className="detail-fav">
             <HeartButton slug={r.slug} />
-            <span>Obľúbené</span>
+            <span>{tx("Obľúbené")}</span>
           </div>
         </div>
       </div>
 
       <div className="detail-grid">
         <section className="panel" id="contact">
-          <h3>Kontakt</h3>
+          <h3>{tx("Kontakt")}</h3>
           <ul className="contact-list">
             <li>
-              <Icon name="location" size={16} /> <Link to="#location" title="Zobraziť na mape">{r.address}</Link>
+              <Icon name="location" size={16} /> <Link to="#location" title={tx("Zobraziť na mape")}>{r.address}</Link>
             </li>
             {phone && (
               <li>
@@ -99,8 +103,8 @@ export default function Detail() {
           </ul>
         </section>
         <section className="panel" id="hours">
-          <h3>Otváracie hodiny</h3>
-          {r.hours.length === 0 && <p className="muted">Otváracie hodiny zatiaľ neboli uvedené.</p>}
+          <h3>{tx("Otváracie hodiny")}</h3>
+          {r.hours.length === 0 && <p className="muted">{tx("Otváracie hodiny zatiaľ neboli uvedené.")}</p>}
           <table className="hours">
             <tbody>
               {r.hours.map(([d, h], i) => (
@@ -113,17 +117,17 @@ export default function Detail() {
           </table>
         </section>
         <section className="panel">
-          <h3>Donáška</h3>
+          <h3>{tx("Donáška")}</h3>
           {r.delivery.available ? (
             <p className="delivery-info">
-              <Icon name="truck" size={18} /> Donáška k dispozícii
+              <Icon name="truck" size={18} /> {tx("Donáška k dispozícii")}
             </p>
           ) : (
-            <p className="muted">Reštaurácia donášku neposkytuje.</p>
+            <p className="muted">{tx("Reštaurácia donášku neposkytuje.")}</p>
           )}
           {deliveryLinks.map((link) => (
             <a key={link.url} className="btn-ghost block" href={link.url} target="_blank" rel="noopener noreferrer">
-              Objednať cez {link.name} <Icon name="arrow" size={16} />
+              {tx("Objednať cez")} {link.name} <Icon name="arrow" size={16} />
             </a>
           ))}
 
@@ -134,13 +138,13 @@ export default function Detail() {
 
       <section className="panel">
         <div className="panel-head">
-          <h3>Menu</h3>
+          <h3>{tx("Menu")}</h3>
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={tab === "daily"} className={tab === "daily" ? "on" : ""} onClick={() => setTab("daily")}>
-              Denné menu
+              {tx("Denné menu")}
             </button>
             <button role="tab" aria-selected={tab === "standard"} className={tab === "standard" ? "on" : ""} onClick={() => setTab("standard")}>
-              Stále menu
+              {tx("Stále menu")}
             </button>
           </div>
         </div>
@@ -153,16 +157,16 @@ export default function Detail() {
                 </button>
               ))}
             </div>
-            {dailyFor(r, day).length === 0 && <p className="muted">Na tento deň zatiaľ nebolo zverejnené menu.</p>}
+            {dailyFor(r, day).length === 0 && <p className="muted">{tx("Na tento deň zatiaľ nebolo zverejnené menu.")}</p>}
             <div className="menu-list flush">
               {dailyFor(r, day).map((it, i) => (
                 <MenuRow key={`${it.name}-${i}`} item={it} />
               ))}
             </div>
-            <p className="menu-note">{r.live ? "Menu zverejňuje reštaurácia." : "Denné menu sa aktualizuje automaticky každé ráno."}</p>
+            <p className="menu-note">{tx(r.live ? "Menu zverejňuje reštaurácia." : "Denné menu sa aktualizuje automaticky každé ráno.")}</p>
           </>
         )}
-        {tab === "standard" && r.standard.length === 0 && <p className="muted">Stále menu zatiaľ nebolo zverejnené.</p>}
+        {tab === "standard" && r.standard.length === 0 && <p className="muted">{tx("Stále menu zatiaľ nebolo zverejnené.")}</p>}
         {tab === "standard" && (
           <div className="menu-list flush">
             {r.standard.map((it, i) => (
@@ -173,11 +177,11 @@ export default function Detail() {
       </section>
 
       <section className="panel">
-        <h3>Fotogaléria</h3>
-        {gallery.length === 0 && <p className="muted">Reštaurácia zatiaľ nepridala fotografie.</p>}
+        <h3>{tx("Fotogaléria")}</h3>
+        {gallery.length === 0 && <p className="muted">{tx("Reštaurácia zatiaľ nepridala fotografie.")}</p>}
         <div className="gallery">
           {gallery.map((image, i) => (
-            <button key={`${image}-${i}`} className="gallery-item" onClick={() => setPhoto(i)} aria-label={`Zväčšiť fotku ${i + 1}`}>
+            <button key={`${image}-${i}`} className="gallery-item" onClick={() => setPhoto(i)} aria-label={`${tx("Zväčšiť fotku")} ${i + 1}`}>
               <img src={image} alt={`${r.name} – fotka ${i + 1}`} loading="lazy" />
             </button>
           ))}
@@ -188,6 +192,6 @@ export default function Detail() {
       </section>
 
       <RestaurantReviews key={r.slug} restaurant={r} />
-    </article>
+    </article></Localized>
   );
 }

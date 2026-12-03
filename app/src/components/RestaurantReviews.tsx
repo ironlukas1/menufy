@@ -5,6 +5,7 @@ import type { Restaurant } from "@/data/restaurants";
 import { stars } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
 import { supabase } from "@/supabase";
+import { Localized, t } from "@/data/i18n";
 
 type ReviewRow = {
   id: string;
@@ -16,7 +17,7 @@ type ReviewRow = {
 };
 
 export default function RestaurantReviews({ restaurant }: { restaurant: Restaurant }) {
-  const { userId, displayName } = useProto();
+  const { userId, displayName, language } = useProto();
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,15 +106,15 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length : 0;
 
   return (
-    <section className="panel" id="reviews" aria-labelledby="reviews-heading">
+    <Localized language={language}><section className="panel" id="reviews" aria-labelledby="reviews-heading">
       <h3 id="reviews-heading">Hodnotenia</h3>
       <div className="rating-split">
         <GoogleRating key={restaurant.slug} slug={restaurant.slug} />
         <div className="rating-box">
-          <span className="rating-src">Komunita menufy</span>
-          <strong>{loading || loadError || !reviews.length ? "—" : average.toFixed(1).replace(".", ",")}</strong>
+          <span className="rating-src">{t("Komunita menufy", language)}</span>
+          <strong>{loading || loadError || !reviews.length ? "—" : language === "en" ? average.toFixed(1) : average.toFixed(1).replace(".", ",")}</strong>
           {reviews.length > 0 && !loadError && <span className="rating-stars">{stars(average)}</span>}
-          <small>{loading ? "Načítavame…" : loadError ? "Hodnotenia nie sú dostupné" : `${reviews.length} recenzií`}</small>
+          <small>{loading ? t("Načítavame…", language) : loadError ? t("Hodnotenia nie sú dostupné", language) : `${reviews.length} ${language === "en" ? (reviews.length === 1 ? "review" : "reviews") : "recenzií"}`}</small>
         </div>
       </div>
       {success && <p className="success-note" role="status">Ďakujeme! Vaša recenzia bola zverejnená.</p>}
@@ -121,7 +122,7 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
         <div className="review-invite">
           <p>Navštívili ste túto reštauráciu? Podeľte sa o svoju skúsenosť.</p>
           <Link className="btn-primary" to={`/login?next=${encodeURIComponent(`/restaurant/${restaurant.slug}#reviews`)}`}>
-            Prihlásiť sa a pridať recenziu
+            {t("Prihlásiť sa a pridať recenziu", language)}
           </Link>
         </div>
       ) : !loading && !loadError && (ownReview ? (
@@ -142,10 +143,10 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
                 ))}
               </div>
             </fieldset>
-            <p className="muted">Recenziu zverejníte ako <strong>{displayName}</strong>.</p>
+            <p className="muted">{language === "en" ? "Your review will be posted as" : "Recenziu zverejníte ako"} <strong>{language === "en" && displayName === "Člen menufy" ? "Menufy member" : displayName}</strong>.</p>
             <label>Vaša skúsenosť
               <textarea required minLength={10} maxLength={2000} rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Ako vám chutilo? Aká bola obsluha a atmosféra?" />
-              <small>{body.length} / 2 000 znakov · minimálne 10 znakov</small>
+              <small>{language === "en" ? `${body.length} / 2,000 characters · at least 10 characters` : `${body.length} / 2 000 znakov · minimálne 10 znakov`}</small>
             </label>
             <button className="btn-primary" disabled={busy}>{busy ? "Odosielame…" : "Zverejniť recenziu"}</button>
           </fieldset>
@@ -164,8 +165,8 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
               <div className="review-top">
                 <span className="mini-logo">{Array.from(review.author.trim())[0] ?? "?"}</span>
                 <strong>{review.author}</strong>
-                {review.user_id === userId && <small>Vaša recenzia</small>}
-                <span className="rating-stars" aria-label={`${review.stars} z 5 hviezdičiek`}>{stars(review.stars)}</span>
+                {review.user_id === userId && <small>{t("Vaša recenzia", language)}</small>}
+                <span className="rating-stars" aria-label={language === "en" ? `${review.stars} out of 5 stars` : `${review.stars} z 5 hviezdičiek`}>{stars(review.stars)}</span>
                 <small>{review.reviewed_on}</small>
               </div>
               <p>{review.body}</p>
@@ -173,6 +174,6 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
           ))}
         </div>
       ) : <p className="muted">Zatiaľ žiadne recenzie. Buďte prvý, kto pridá svoju skúsenosť.</p>}
-    </section>
+    </section></Localized>
   );
 }

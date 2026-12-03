@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import Icon from "./Icon";
 import { useProto } from "@/proto/ProtoContext";
 import { isNative } from "@/native";
+import { t } from "@/data/i18n";
 
 const links = [
   { to: "/", label: "Domov", icon: "search", auth: false, end: true },
@@ -26,7 +27,7 @@ function Brand() {
 }
 
 function TopBar() {
-  const { loggedIn, email } = useProto();
+  const { loggedIn, email, language } = useProto();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const navRef = useRef<HTMLElement>(null);
@@ -52,11 +53,16 @@ function TopBar() {
     update();
     document.fonts?.ready.then(update);
     window.addEventListener("resize", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(nav);
+    const active = nav.querySelector<HTMLElement>(".top-link.active");
+    if (active) observer?.observe(active);
     return () => {
       cancelled = true;
       window.removeEventListener("resize", update);
+      observer?.disconnect();
     };
-  }, [loc.pathname, loc.search]);
+  }, [loc.pathname, loc.search, language]);
 
   return (
     <header className="top-bar">
@@ -65,7 +71,7 @@ function TopBar() {
         <nav className="top-nav" aria-label="Hlavná navigácia" ref={navRef}>
           {links.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
-              {l.label}
+              {t(l.label, language)}
             </NavLink>
           ))}
           <span
@@ -81,13 +87,13 @@ function TopBar() {
             </Link>
           ) : (
             <Link to="/login" className="top-signin">
-              <Icon name="user" size={17} /> Prihlásiť sa
+              <Icon name="user" size={17} /> {t("Prihlásiť sa", language)}
             </Link>
           )}
           <button
             className="top-burger"
             onClick={() => setOpen(true)}
-            aria-label="Otvoriť menu"
+            aria-label={t("Otvoriť menu", language)}
             aria-expanded={open}
           >
             <Icon name="menu" size={22} />
@@ -100,13 +106,13 @@ function TopBar() {
           <aside className="drawer" onClick={(e) => e.stopPropagation()} aria-label="Menu">
             <div className="drawer-head">
               <Brand />
-              <button onClick={() => setOpen(false)} aria-label="Zavrieť menu">
+              <button onClick={() => setOpen(false)} aria-label={t("Zavrieť menu", language)}>
                 <Icon name="close" size={20} />
               </button>
             </div>
             {links.map((l) => (
               <NavLink key={l.to} to={l.to} end={l.end} className="drawer-link">
-                <Icon name={l.icon} size={19} /> {l.label}
+                <Icon name={l.icon} size={19} /> {t(l.label, language)}
               </NavLink>
             ))}
             <div className="drawer-foot">
@@ -114,7 +120,7 @@ function TopBar() {
                 <span className="drawer-user">{email}</span>
               ) : (
                 <Link to="/login" className="btn-primary">
-                  Prihlásiť sa
+                  {t("Prihlásiť sa", language)}
                 </Link>
               )}
             </div>
@@ -126,12 +132,13 @@ function TopBar() {
 }
 
 function BottomNav() {
+  const { language } = useProto();
   return (
     <nav className="bottom-nav" aria-label="Hlavná navigácia">
       {links.map((l) => (
         <NavLink key={l.to} to={l.to} end={l.end} className="bottom-tab">
           <Icon name={l.icon} size={22} />
-          <span>{l.to === "/owners" ? "Môj podnik" : l.label}</span>
+          <span>{t(l.to === "/owners" ? "Môj podnik" : l.label, language)}</span>
         </NavLink>
       ))}
     </nav>
@@ -139,17 +146,18 @@ function BottomNav() {
 }
 
 export function Footer() {
+  const { language } = useProto();
   return (
     <footer>
       <Link to="/" className="top-brand footer-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
         <span className="top-brand-mark" />
         <span>menufy</span>
       </Link>
-      <p>Každý deň dobrá voľba.</p>
-      <div className="footer-links" role="navigation" aria-label="Právne informácie">
-        <Link to="/owners">Vlastníš reštauráciu?</Link>
-        <Link to="/terms">Podmienky používania</Link>
-        <Link to="/privacy">Ochrana osobných údajov</Link>
+      <p>{t("Každý deň dobrá voľba.", language)}</p>
+      <div className="footer-links" role="navigation" aria-label={t("Právne informácie", language)}>
+        <Link to="/owners">{t("Vlastníš reštauráciu?", language)}</Link>
+        <Link to="/terms">{t("Podmienky používania", language)}</Link>
+        <Link to="/privacy">{t("Ochrana osobných údajov", language)}</Link>
       </div>
       <span>© 2026 menufy</span>
     </footer>
@@ -165,7 +173,7 @@ const errorId = () => {
   return Math.random().toString(36).slice(2, 10);
 };
 
-class RouteBoundary extends Component<{ children: ReactNode }, { error: Error | null; id: string }> {
+class RouteBoundary extends Component<{ children: ReactNode; language: "sk" | "en" }, { error: Error | null; id: string }> {
   state = { error: null as Error | null, id: "" };
   static getDerivedStateFromError(error: Error) {
     return { error, id: errorId() };
@@ -179,9 +187,9 @@ class RouteBoundary extends Component<{ children: ReactNode }, { error: Error | 
     if (!error) return this.props.children;
     return (
       <div style={{ padding: 32 }}>
-        <p>Niečo sa pokazilo. Skúste stránku obnoviť.</p>
-        <p className="muted">Kód chyby: {id}</p>
-        <button onClick={() => location.reload()}>Obnoviť stránku</button>
+        <p>{t("Niečo sa pokazilo. Skúste stránku obnoviť.", this.props.language)}</p>
+        <p className="muted">{t("Kód chyby:", this.props.language)} {id}</p>
+        <button onClick={() => location.reload()}>{t("Obnoviť stránku", this.props.language)}</button>
       </div>
     );
   }
@@ -189,6 +197,7 @@ class RouteBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 export default function Layout() {
   const loc = useLocation();
+  const { language } = useProto();
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [loc.pathname]);
@@ -196,7 +205,7 @@ export default function Layout() {
     <div className="app-shell">
       <TopBar />
       <main>
-        <RouteBoundary key={loc.pathname}>
+        <RouteBoundary key={loc.pathname} language={language}>
           <Outlet />
         </RouteBoundary>
       </main>

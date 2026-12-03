@@ -9,12 +9,13 @@ import type { OwnedRestaurant } from "@/data/owner";
 import { useProto } from "@/proto/ProtoContext";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { supabase } from "@/supabase";
+import { Localized } from "@/data/i18n";
 
 const fields = { name: "", ico: "", city: "Bratislava", district: "Staré Mesto", address: "", email: "", phone: "", tagline: "", cuisine: "Slovenská", lat: "", lng: "" };
 const statusLabel = { pending: "Čaká na schválenie", active: "Schválená", hidden: "Nezverejnená" };
 
 export default function Owners() {
-  const { userId } = useProto();
+  const { userId, language } = useProto();
   const { refresh: refreshPublic } = useRestaurants();
   const [restaurants, setRestaurants] = useState<OwnedRestaurant[]>([]);
   const [applications, setApplications] = useState<OwnedRestaurant[]>([]);
@@ -85,7 +86,7 @@ export default function Owners() {
     try {
       const { error } = await supabase.rpc("review_restaurant_application", { p_restaurant_id: restaurant.id, p_approve: approve });
       if (error) throw error;
-      setMessage(`${restaurant.name}: ${approve ? "reštaurácia bola schválená" : "žiadosť bola zamietnutá"}.`);
+      setMessage(language === "en" ? `${restaurant.name}: ${approve ? "restaurant approved" : "application rejected"}.` : `${restaurant.name}: ${approve ? "reštaurácia bola schválená" : "žiadosť bola zamietnutá"}.`);
       refreshPublic(); await load();
     } catch { setError("Rozhodnutie sa nepodarilo uložiť. Obnovte zoznam a skúste znova."); }
     finally { setDecisionBusy(false); }
@@ -95,7 +96,7 @@ export default function Owners() {
   const patch = (key: keyof typeof fields, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   return (
-    <div className="page owner-page">
+    <Localized language={language}><div className="page owner-page">
       <div className={`owner-hero ${dashboard ? "owner-hero-compact" : ""}`}>
         <span className="owner-hero-icon"><Icon name="store" size={34} /></span>
         <p className="section-kicker">Menufy pre reštaurácie</p>
@@ -144,6 +145,6 @@ export default function Owners() {
           {admin && <section className="panel owner-approvals"><p className="section-kicker">Administrácia</p><h3>Žiadosti na schválenie</h3>{applications.length === 0 ? <p className="muted">Žiadne čakajúce žiadosti.</p> : applications.map((place) => <div className="owner-application" key={place.id}><h4>{place.name}</h4><p>IČO: {place.ico} · {place.city}, {place.address}</p><p><a href={`mailto:${place.email}`}>{place.email}</a> · {place.phone}</p><div className="owner-actions"><button className="btn-primary" disabled={decisionBusy || workspaceBusy} onClick={() => void decide(place, true)}>Schváliť reštauráciu</button><button className="btn-ghost" disabled={decisionBusy || workspaceBusy} onClick={() => void decide(place, false)}>Zamietnuť žiadosť</button></div></div>)}</section>}
         </>}
       </>}
-    </div>
+    </div></Localized>
   );
 }

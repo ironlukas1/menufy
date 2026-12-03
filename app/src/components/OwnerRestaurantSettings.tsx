@@ -5,6 +5,8 @@ import OwnerLocationPicker from "@/components/OwnerLocationPicker";
 import { CUISINES, LOCATIONS } from "@/data/allergens";
 import type { OwnedRestaurant } from "@/data/owner";
 import { DELIVERY_PROVIDERS, deliveryLinkUrl, type DeliveryLink, IMAGE_EXTENSIONS, RESTAURANT_IMAGE_BUCKET, imageValidation, photoUploadError, openingDays, websiteUrl, type OpeningDay } from "@/data/restaurantSettings";
+import { Localized } from "@/data/i18n";
+import { useProto } from "@/proto/ProtoContext";
 import { prepareRestaurantPhoto } from "@/data/restaurantPhoto";
 import { restaurantImageUrl, supabase } from "@/supabase";
 
@@ -31,6 +33,7 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
   restaurant: OwnedRestaurant; onSaved: (profile: OwnedRestaurant) => void;
   onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
+  const { language } = useProto();
   const [profile, setProfile] = useState<RestaurantProfile | null>(null);
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +118,7 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
     const deliveryLinks: DeliveryLink[] = [];
     for (const link of form.deliveryLinks) {
       const url = deliveryLinkUrl(link.name, link.url);
-      if (url === null) return setError(`Skontrolujte odkaz na ${link.name}. Vložte HTTPS odkaz na konkrétny podnik na stránke tejto služby.`);
+      if (url === null) return setError(language === "en" ? `Check the ${link.name} link. Enter an HTTPS link to your specific restaurant on that service.` : `Skontrolujte odkaz na ${link.name}. Vložte HTTPS odkaz na konkrétny podnik na stránke tejto služby.`);
       if (url) deliveryLinks.push({ name: link.name, url });
     }
     if (!Array.isArray(profile.delivery_links)) return setError("Pre uloženie odkazov najprv spustite v Supabase súbor supabase/restaurant_delivery.sql. Potom obnovte stránku.");
@@ -161,12 +164,12 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
     } finally { saving.current = false; setBusy(false); }
   };
 
-  return <section className="panel owner-settings" aria-labelledby="restaurant-settings-heading">
+  return <Localized language={language}><section className="panel owner-settings" aria-labelledby="restaurant-settings-heading">
     <div className="owner-menu-heading"><div><p className="section-kicker">{restaurant.name}</p><h3 id="restaurant-settings-heading">Nastavenia reštaurácie</h3><p className="muted">Upravte údaje, ktoré návštevníci uvidia pri vašom podniku.</p></div>{dirty && <span className="owner-status">Neuložené zmeny</span>}</div>
     {loading ? <p role="status">Načítavame nastavenia…</p> : loadError ? <div className="form-error" role="alert"><p>Nastavenia sa nepodarilo načítať.</p><button className="btn-ghost" onClick={() => setRetry((value) => value + 1)}>Skúsiť znova</button></div> : form && profile && <><form className="form" onSubmit={submit}>
       <fieldset className="owner-fields" disabled={busy || preparingPhoto || googleBusy}>
         <div className="owner-settings-section"><div className="owner-settings-section-heading"><Icon name="store" size={20} /><div><h4>Fotografia reštaurácie</h4><p>Úvodná fotografia pre váš profil a zoznam reštaurácií.</p></div></div>
-          <div className="owner-photo-preview">{preview && !imageFailed ? <img src={preview} alt={`Fotografia reštaurácie ${form.name}`} onError={() => setImageFailed(true)} /> : <div><Icon name="store" size={34} /><span>{imageFailed ? "Náhľad fotografie nie je dostupný" : "Pridajte fotografiu svojho podniku"}</span></div>}</div>
+          <div className="owner-photo-preview">{preview && !imageFailed ? <img src={preview} alt={`${language === "en" ? "Photo of" : "Fotografia reštaurácie"} ${form.name}`} onError={() => setImageFailed(true)} /> : <div><Icon name="store" size={34} /><span>{imageFailed ? "Náhľad fotografie nie je dostupný" : "Pridajte fotografiu svojho podniku"}</span></div>}</div>
           <div className="owner-photo-controls"><label className="btn-ghost owner-photo-picker"><Icon name="arrow" size={16} />{preview ? "Vybrať inú fotografiu" : "Vybrať fotografiu"}<input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
             const selected = event.target.files?.[0]; if (selected) void choosePhoto(selected);
           }} /></label>{(preview || form.image) && <button className="inline-link plain" type="button" onClick={() => { setFile(null); setLocalPreview(null); setPhotoError(null); patch({ image: "" }); if (fileInput.current) fileInput.current.value = ""; }}>Odstrániť fotografiu</button>}</div>
@@ -213,5 +216,5 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
       {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="success-note owner-menu-feedback" role="status">{message}</p>}
     </form><OwnerGooglePlace restaurantId={restaurant.id} initialPlaceId={profile.google_place_id ?? ""} disabled={busy || preparingPhoto}
       onDirtyChange={setGoogleDirty} onBusyChange={setGoogleBusy} onSaved={(id) => { setProfile((current) => current && { ...current, google_place_id: id || null }); onSaved(restaurant); }} /></>}
-  </section>;
+  </section></Localized>;
 }

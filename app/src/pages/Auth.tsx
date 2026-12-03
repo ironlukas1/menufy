@@ -3,44 +3,46 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import Icon from "@/components/Icon";
 import { supabase } from "@/supabase";
 import { useProto } from "@/proto/ProtoContext";
+import { Localized, t } from "@/data/i18n";
 
 function AuthShell({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+  const { language } = useProto();
   return (
-    <div className="auth-wrap">
+    <Localized language={language}><div className="auth-wrap">
       <div className="auth-card">
         <Link to="/" className="top-brand auth-brand">
           <span className="top-brand-mark" />
           <span>menufy</span>
         </Link>
-        <h2>{title}</h2>
-        {sub && <p className="muted">{sub}</p>}
+        <h2>{t(title, language)}</h2>
+        {sub && <p className="muted">{t(sub, language)}</p>}
         {children}
       </div>
-    </div>
+    </div></Localized>
   );
 }
 
 function PasswordField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  const { language } = useProto();
   const [show, setShow] = useState(false);
   return (
     <label>
-      {label}
+      {t(label, language)}
       <span className="pw">
         <input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder="••••••••" />
-        <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Skryť heslo" : "Zobraziť heslo"} aria-pressed={show}>
+        <button type="button" onClick={() => setShow(!show)} aria-label={t(show ? "Skryť heslo" : "Zobraziť heslo", language)} aria-pressed={show}>
           <Icon name={show ? "eyeoff" : "eye"} size={18} />
         </button>
       </span>
-      {hint && <small>{hint}</small>}
+      {hint && <small>{t(hint, language)}</small>}
     </label>
   );
 }
 
-const ErrorMsg = ({ children }: { children: ReactNode }) => (
-  <p className="form-error" role="alert">
-    {children}
-  </p>
-);
+const ErrorMsg = ({ children }: { children: ReactNode }) => {
+  const { language } = useProto();
+  return <p className="form-error" role="alert">{typeof children === "string" ? t(children, language) : children}</p>;
+};
 
 const emailErrorMessage = (error: { code?: string }) =>
   error.code === "over_email_send_rate_limit"
@@ -59,6 +61,8 @@ const passwordErrorMessage = (error: { code?: string }) => {
 const safeNext = (value: string | null) => value?.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/";
 
 export function Login() {
+  const { language } = useProto();
+  const tx = (value: string) => t(value, language);
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const mode = sp.get("mode") === "signup" ? "signup" : "login";
@@ -140,12 +144,12 @@ export function Login() {
 
   if (verify)
     return (
-      <AuthShell title="Overte e-mail" sub={`Poslali sme overovací odkaz na ${email.trim()}. Po jeho otvorení budete prihlásený.`}>
+      <AuthShell title="Overte e-mail" sub={language === "en" ? `We sent a verification link to ${email.trim()}. Open it to sign in.` : `Poslali sme overovací odkaz na ${email.trim()}. Po jeho otvorení budete prihlásený.`}>
         {resent && <p className="success-note" role="status">Odkaz sme poslali znova.</p>}
         {error && <ErrorMsg>{error}</ErrorMsg>}
-        <button className="btn-ghost block" disabled={busy} onClick={resend}>Poslať odkaz znova</button>
+        <button className="btn-ghost block" disabled={busy} onClick={resend}>{tx("Poslať odkaz znova")}</button>
         <button type="button" className="inline-link center" onClick={() => setVerify(false)}>
-          Späť na prihlásenie
+          {tx("Späť na prihlásenie")}
         </button>
       </AuthShell>
     );
@@ -154,42 +158,42 @@ export function Login() {
     <AuthShell title={mode === "login" ? (owner ? "Prihlásenie majiteľa" : "Vitajte späť") : (owner ? "Účet majiteľa reštaurácie" : "Vytvoriť účet")} sub={owner ? "Po prihlásení pridáte svoju reštauráciu a pripravíte menu. Podnik zverejníme po schválení." : next !== "/" ? "Pre túto akciu sa musíte prihlásiť." : undefined}>
       <div className="tabs wide" role="tablist">
         <button role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} onClick={() => switchMode("login")}>
-          Prihlásiť sa
+          {tx("Prihlásiť sa")}
         </button>
         <button role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "on" : ""} onClick={() => switchMode("signup")}>
-          Registrovať sa
+          {tx("Registrovať sa")}
         </button>
       </div>
       <form className="form" onSubmit={submit} noValidate>
         {mode === "signup" && (
           <label>
-            Používateľské meno
+            {tx("Používateľské meno")}
             <input type="text" autoComplete="nickname" required minLength={2} maxLength={60} value={username}
-              onChange={(e) => setUsername(e.target.value)} placeholder="Vaše meno alebo prezývka" />
-            <small>Toto meno sa zobrazí pri vašich recenziách.</small>
+              onChange={(e) => setUsername(e.target.value)} placeholder={tx("Vaše meno alebo prezývka")} />
+            <small>{tx("Toto meno sa zobrazí pri vašich recenziách.")}</small>
           </label>
         )}
         <label>
-          E-mail
+          {tx("E-mail")}
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="meno@domena.sk" autoComplete="email" />
         </label>
         <PasswordField
-          label="Heslo"
+          label={tx("Heslo")}
           value={pw}
           onChange={setPw}
-          hint={mode === "signup" ? "Min. 8 znakov, aspoň 1 veľké písmeno a 1 číslo." : undefined}
+          hint={mode === "signup" ? tx("Min. 8 znakov, aspoň 1 veľké písmeno a 1 číslo.") : undefined}
         />
-        {mode === "signup" && <PasswordField label="Potvrdiť heslo" value={pw2} onChange={setPw2} />}
+        {mode === "signup" && <PasswordField label={tx("Potvrdiť heslo")} value={pw2} onChange={setPw2} />}
         {error && <ErrorMsg>{error}</ErrorMsg>}
         {unconfirmed && (
           <button type="button" className="btn-ghost block" disabled={busy} onClick={resend}>
-            {resent ? "Odkaz sme poslali znova" : "Poslať overovací e-mail znova"}
+            {tx(resent ? "Odkaz sme poslali znova" : "Poslať overovací e-mail znova")}
           </button>
         )}
-        <button className="btn-primary block" disabled={busy}>{mode === "login" ? "Prihlásiť sa" : "Registrovať"}</button>
+        <button className="btn-primary block" disabled={busy}>{tx(mode === "login" ? "Prihlásiť sa" : "Registrovať")}</button>
         {mode === "login" && (
           <Link to="/forgot-password" className="inline-link center">
-            Zabudli ste heslo?
+            {tx("Zabudli ste heslo?")}
           </Link>
         )}
       </form>
@@ -233,6 +237,8 @@ export function Verified() {
 }
 
 export function ForgotPassword() {
+  const { language } = useProto();
+  const tx = (value: string) => t(value, language);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -263,26 +269,28 @@ export function ForgotPassword() {
     <AuthShell title="Zabudnuté heslo" sub="Zadajte e-mail a pošleme vám odkaz na obnovenie hesla.">
       <form className="form" onSubmit={submit} noValidate>
         <label>
-          E-mail
+          {tx("E-mail")}
           <input type="email" required autoComplete="email" maxLength={254} value={email}
             onChange={(e) => setEmail(e.target.value)} placeholder="meno@domena.sk" />
         </label>
-        <button className="btn-primary block" disabled={busy}>{busy ? "Odosielame…" : "Obnoviť heslo"}</button>
+        <button className="btn-primary block" disabled={busy}>{tx(busy ? "Odosielame…" : "Obnoviť heslo")}</button>
       </form>
       {sent && (
         <p className="success-note" role="status">
-          Ak účet existuje, poslali sme vám odkaz na obnovenie hesla. Skontrolujte schránku.
+          {tx("Ak účet existuje, poslali sme vám odkaz na obnovenie hesla. Skontrolujte schránku.")}
         </p>
       )}
       {error && <ErrorMsg>{error}</ErrorMsg>}
       <Link to="/login" className="inline-link center">
-        Späť na prihlásenie
+        {tx("Späť na prihlásenie")}
       </Link>
     </AuthShell>
   );
 }
 
 export function ResetPassword() {
+  const { language } = useProto();
+  const tx = (value: string) => t(value, language);
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const next = safeNext(sp.get("next") ?? "/login");
@@ -326,8 +334,8 @@ export function ResetPassword() {
   if (canReset === false)
     return (
       <AuthShell title="Neplatný odkaz" sub="Odkaz na obnovenie hesla nie je platný alebo už vypršal.">
-        <Link to="/forgot-password" className="btn-primary block">Požiadať o nový odkaz</Link>
-        <Link to="/login" className="inline-link center">Späť na prihlásenie</Link>
+        <Link to="/forgot-password" className="btn-primary block">{tx("Požiadať o nový odkaz")}</Link>
+        <Link to="/login" className="inline-link center">{tx("Späť na prihlásenie")}</Link>
       </AuthShell>
     );
   if (canReset === null) return <AuthShell title="Nové heslo" sub="Overujeme odkaz…" />;
@@ -335,10 +343,10 @@ export function ResetPassword() {
   return (
     <AuthShell title="Nové heslo" sub="Zadajte a potvrďte nové heslo.">
       <form className="form" onSubmit={submit} noValidate>
-        <PasswordField label="Nové heslo" value={pw} onChange={setPw} hint="Min. 8 znakov, aspoň 1 veľké písmeno a 1 číslo." />
-        <PasswordField label="Potvrdiť nové heslo" value={pw2} onChange={setPw2} />
+        <PasswordField label={tx("Nové heslo")} value={pw} onChange={setPw} hint={tx("Min. 8 znakov, aspoň 1 veľké písmeno a 1 číslo.")} />
+        <PasswordField label={tx("Potvrdiť nové heslo")} value={pw2} onChange={setPw2} />
         {error && <ErrorMsg>{error}</ErrorMsg>}
-        <button className="btn-primary block" disabled={busy}>{busy ? "Ukladáme…" : "Uložiť heslo"}</button>
+        <button className="btn-primary block" disabled={busy}>{tx(busy ? "Ukladáme…" : "Uložiť heslo")}</button>
       </form>
     </AuthShell>
   );

@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import Icon from "./Icon";
+import { useProto } from "@/proto/ProtoContext";
+import { t } from "@/data/i18n";
 
 export default function Lightbox({
   images,
@@ -14,6 +16,7 @@ export default function Lightbox({
   onClose: () => void;
   onIndex: (i: number) => void;
 }) {
+  const { language } = useProto();
   const n = images.length;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -26,8 +29,8 @@ export default function Lightbox({
   }, [index, n, onClose, onIndex]);
 
   return (
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label="Fotogaléria" onClick={onClose}>
-      <button className="lightbox-close" onClick={onClose} aria-label="Zavrieť">
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={t("Fotogaléria", language)} onClick={onClose}>
+      <button className="lightbox-close" onClick={onClose} aria-label={t("Zavrieť", language)}>
         <Icon name="close" size={22} />
       </button>
       {n > 1 && (
@@ -37,7 +40,7 @@ export default function Lightbox({
             e.stopPropagation();
             onIndex((index - 1 + n) % n);
           }}
-          aria-label="Predchádzajúca fotka"
+          aria-label={t("Predchádzajúca fotka", language)}
         >
           <Icon name="back" size={24} />
         </button>
@@ -50,7 +53,7 @@ export default function Lightbox({
             e.stopPropagation();
             onIndex((index + 1) % n);
           }}
-          aria-label="Ďalšia fotka"
+          aria-label={t("Ďalšia fotka", language)}
         >
           <Icon name="arrow" size={24} />
         </button>
