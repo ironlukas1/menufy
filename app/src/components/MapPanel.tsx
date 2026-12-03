@@ -124,7 +124,12 @@ export default function MapPanel({
       <div className="map-header">
         <div>
           <span>{t("Mapa reštaurácií", language)}</span>
-          <small>{items.length} {t("miest", language)}</small>
+          <small>
+            {items.length}{" "}
+            {language === "en"
+              ? items.length === 1 ? "place" : "places"
+              : items.length === 1 ? "miesto" : items.length >= 2 && items.length <= 4 ? "miesta" : "miest"}
+          </small>
         </div>
         {expanded ? (
           <button className="map-close" onClick={() => setExpanded(false)} aria-label={t("Zavrieť mapu", language)}>

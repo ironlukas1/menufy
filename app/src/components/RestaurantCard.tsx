@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
 import { ALLERGENS } from "@/data/allergens";
-import { dailyFor, DAYS, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
+import { DAYS, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
+import { displayedMenu } from "@/data/restaurantFilters";
 import { deliveryLinkUrl, safeImageUrl } from "@/data/restaurantSettings";
 import { fmtKm, normalizeSearch, openStatus } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
-import { t } from "@/data/i18n";
+import { t, translateOpenStatus } from "@/data/i18n";
 
 export function useFavorite(slug: string) {
   const { loggedIn, favorites, toggleFavorite } = useProto();
@@ -81,12 +82,14 @@ export default function RestaurantCard({
   const { language } = useProto();
   const status = openStatus(r);
   const q = normalizeSearch(query.trim());
-  const items = dailyFor(r, day).filter(
+  const { items: menuItems, usingStandard } = displayedMenu(r, day);
+  const items = menuItems.filter(
     (it) => it.price <= maxPrice && !it.allergens.some((a) => excluded.includes(String(a))),
   );
-  const date = day === 0 ? t("Dnes", language) : language === "en"
-    ? new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date(`${DAYS[day].date}T12:00:00`))
-    : DAYS[day].short;
+  const dayEntry = DAYS[day];
+  const date = day === 0 ? t("Dnes", language) : day === 1 ? t("Zajtra", language) : language === "en" && dayEntry
+    ? new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date(`${dayEntry.date}T12:00:00`))
+    : dayEntry?.short ?? t("Dnes", language);
   const hasHit = !!q && items.some((it) => normalizeSearch(it.name).includes(q));
   const [open, setOpen] = useState(menuOpen || hasHit);
   useEffect(() => setOpen(menuOpen || hasHit), [menuOpen, hasHit]);
@@ -113,7 +116,7 @@ export default function RestaurantCard({
         <div className="restaurant-info">
           <div className="restaurant-title-row">
             <div>
-              <span className={`open-label ${status.open ? "" : "closed"}`}>{language === "en" ? (status.open ? "Open" : "Closed") : status.label}</span>
+              <span className={`open-label ${status.open ? "" : "closed"}`}>{translateOpenStatus(status.label, language)}</span>
               <h3>
                 <Link to={`/restaurant/${r.slug}`}>{r.name}</Link>
               </h3>
@@ -155,15 +158,18 @@ export default function RestaurantCard({
               </Link>
             )}
             <Link to={`/restaurant/${r.slug}#hours`} title={t("Zobraziť otváracie hodiny", language)}>
-              <Icon name="clock" size={15} /> {r.todayHours}
+              <Icon name="clock" size={15} /> {t(r.todayHours, language)}
             </Link>
           </p>
         </div>
       </div>
       <button className={`menu-heading ${open ? "open" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>{t("Denné menu", language)}</span>
+        <span>{t(usingStandard ? "Stále menu" : "Denné menu", language)}</span>
         <span className="menu-date">
-          {date} · {publishesMenu ? `${n} ${language === "en" ? (n === 1 ? "dish" : "dishes") : noun}` : t("nezverejňuje", language)} <Icon name="chevron" size={16} />
+          {usingStandard
+            ? `${n} ${language === "en" ? (n === 1 ? "dish" : "dishes") : noun}`
+            : `${date} · ${publishesMenu ? `${n} ${language === "en" ? (n === 1 ? "dish" : "dishes") : noun}` : t("nezverejňuje", language)}`}{" "}
+          <Icon name="chevron" size={16} />
         </span>
       </button>
       {open && (

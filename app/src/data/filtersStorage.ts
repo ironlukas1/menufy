@@ -54,12 +54,12 @@ export function parseFilters(raw: string | null): Filters {
   }
   if (!isRecord(value)) return initialFilters;
 
-  const city = typeof value.city === "string" && Object.prototype.hasOwnProperty.call(LOCATIONS, value.city)
-    ? value.city
-    : initialFilters.city;
-  const district = typeof value.district === "string" && LOCATIONS[city].includes(value.district)
-    ? value.district
-    : initialFilters.district;
+  const validCity = typeof value.city === "string" && Object.prototype.hasOwnProperty.call(LOCATIONS, value.city);
+  const city = validCity ? (value.city as string) : initialFilters.city;
+  const district =
+    (value.city === undefined || validCity) && typeof value.district === "string" && LOCATIONS[city].includes(value.district)
+      ? value.district
+      : initialFilters.district;
   const cuisines = Array.isArray(value.cuisines)
     ? [...new Set(value.cuisines.filter((item): item is string => inList(item, CUISINES)))]
     : [];

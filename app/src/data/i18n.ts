@@ -1,5 +1,5 @@
 import type { Language } from "@/proto/ProtoContext";
-import { Children, cloneElement, createElement, isValidElement, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from "react";
 
 const en: Record<string, string> = {
   "Účet a predvoľby": "Account and preferences", "Účet": "Account", "Používateľské meno": "Username", "Toto meno sa zobrazí pri nových recenziách.": "This name will appear on your new reviews.",
@@ -139,10 +139,49 @@ const en: Record<string, string> = {
   "Prihláste sa a pridajte recenziu": "Sign in to write a review", "Tento prehliadač nepodporuje zisťovanie polohy.": "This browser doesn't support location services.", "Povoľte prístup k polohe v nastaveniach prehliadača a skúste znova.": "Allow location access in your browser settings and try again.", "Zisťovanie polohy trvalo príliš dlho. Skontrolujte lokalizačné služby zariadenia a skúste znova.": "Finding your location took too long. Check your device's location services and try again.",
   "Zariadenie neposkytlo polohu. Zapnite lokalizačné služby a povoľte ich pre tento prehliadač alebo aplikáciu.": "Your device didn't provide a location. Turn on location services and allow access for this browser or app.", "Obľúbené reštaurácie": "Favorite restaurants", "Jedlo z reštaurácie": "Food from",
   "Podľa systému": "System preference", "tmavý": "dark", "svetlý": "light",
+  "Obiloviny a strukoviny": "Cereals and legumes", "Živočíšne produkty": "Animal products", "Orechy a semienka": "Nuts and seeds", "Zelenina a korenie": "Vegetables and spices", "Prísady": "Additives",
+  "Obilniny s lepkom": "Gluten-containing cereals", "Sója": "Soy", "Oxid siričitý": "Sulphur dioxide",
+  "Späť na prihlásenie": "Back to sign in", "Odkaz sme poslali znova.": "We sent the link again.", "meno@domena.sk": "name@domain.com",
+  "Overujeme prihlásenie…": "Checking sign-in…", "menufy – domov": "menufy – home", "Typ menu": "Menu type",
+  "pondelok": "Monday", "utorok": "Tuesday", "streda": "Wednesday", "štvrtok": "Thursday", "piatok": "Friday", "sobota": "Saturday", "nedeľa": "Sunday",
+  "Otváracie hodiny neuvedené": "Opening hours not listed", "Dnes zatvorené": "Closed today",
+  "Túto e-mailovú adresu nie je možné použiť.": "This email address cannot be used.",
+  "Túto e-mailovú adresu už používa iný účet.": "This email address is already used by another account.",
+  "Odosielanie overovacích e-mailov je dočasne obmedzené. Skúste to neskôr.": "Verification emails are temporarily rate limited. Try again later.",
+  "Prihlásenie vypršalo. Prihláste sa znova.": "Your session expired. Sign in again.",
+  "Zmenu sa nepodarilo uložiť. Skúste znova.": "Couldn't save the change. Try again.",
+  "Recenziu sa nepodarilo uložiť. Skúste znova.": "Couldn't save your review. Try again.",
+  "https://vasarestauracia.sk": "https://yourrestaurant.com",
+  "Vyberte fotografiu vo formáte JPG, PNG alebo WebP.": "Choose a JPG, PNG, or WebP photo.",
+  "Fotografia musí mať najviac 5 MB a nesmie byť prázdna.": "Photo must be 5 MB or smaller and not empty.",
+  "Fotografia je príliš veľká. Limit je 25 miliónov pixelov.": "Photo is too large. The limit is 25 megapixels.",
+  "Súbor sa nepodarilo prečítať. Uložte fotografiu do zariadenia a vyberte ju znova.": "Couldn't read the file. Save the photo to your device and choose it again.",
+  "Načítanie fotografie bolo prerušené. Vyberte ju znova.": "Loading the photo was interrupted. Choose it again.",
+  "Obsah súboru nie je JPG, PNG ani WebP. Exportujte fotografiu do jedného z týchto formátov; samotné premenovanie prípony nestačí.": "The file is not a valid JPG, PNG, or WebP image. Export the photo in one of those formats; renaming the extension is not enough.",
+  "Fotografia nemá platné rozmery. Skúste ju znova exportovať ako PNG alebo JPG.": "The photo doesn't have valid dimensions. Try exporting it again as PNG or JPG.",
+  "Obrázok sa nepodarilo zobraziť. Súbor môže byť poškodený. Skúste ho znova exportovať ako PNG alebo JPG.": "Couldn't display the image. The file may be corrupted. Try exporting it again as PNG or JPG.",
+  "Prihlásenie vypršalo. Prihláste sa znova a skúste fotografiu uložiť.": "Your session expired. Sign in again and try saving the photo.",
+  "Úložisko nepovoľuje tento formát fotografie. Povolené majú byť JPG, PNG a WebP.": "Storage doesn't allow this photo format. JPG, PNG, and WebP should be enabled.",
+  "Úložisko odmietlo veľkosť fotografie. Limit je 5 MB; skontrolujte aj limit bucketu restaurant-images v Supabase.": "Storage rejected the photo size. The limit is 5 MB; also check the restaurant-images bucket limit in Supabase.",
+  "Úložisko fotografií restaurant-images neexistuje. V Supabase spustite supabase/restaurant_settings.sql a potom supabase/restaurant_delivery.sql.": "The restaurant-images storage bucket doesn't exist. Run supabase/restaurant_settings.sql and then supabase/restaurant_delivery.sql in Supabase.",
+  "Úložisko nepovolilo nahratie fotografie pre túto reštauráciu. Skontrolujte pravidlá Storage zo súboru supabase/restaurant_settings.sql a priradenie účtu k reštaurácii.": "Storage didn't allow uploading a photo for this restaurant. Check the Storage policies from supabase/restaurant_settings.sql and the account's restaurant assignment.",
 };
 
 export function t(value: string, language: Language): string {
   return language === "en" ? en[value] ?? value : value;
+}
+
+export function translateOpenStatus(label: string, language: Language): string {
+  if (language !== "en") return label;
+  if (label === "Otváracie hodiny neuvedené") return "Opening hours not listed";
+  if (label === "Dnes zatvorené") return "Closed today";
+  if (label === "Zatvorené") return "Closed";
+  if (label === "Otvorené") return "Open";
+  const openUntil = label.match(/^Otvorené do (.+)$/);
+  if (openUntil) return `Open until ${openUntil[1]}`;
+  const opensAt = label.match(/^Zatvorené · otvára o (.+)$/);
+  if (opensAt) return `Closed · opens at ${opensAt[1]}`;
+  return label;
 }
 
 const translatedAttributes = ["aria-label", "alt", "title", "placeholder"] as const;
@@ -151,20 +190,47 @@ function transform(node: ReactNode, language: Language): ReactNode {
     const leading = node.match(/^\s*/)?.[0] ?? "";
     const trailing = node.match(/\s*$/)?.[0] ?? "";
     const core = node.trim();
-    return core ? `${leading}${t(core, language)}${trailing}` : node;
+    if (!core) return node;
+    const translated = t(core, language);
+    return translated === core ? node : `${leading}${translated}${trailing}`;
   }
-  if (Array.isArray(node)) return node.map((child) => transform(child, language));
+  if (Array.isArray(node)) {
+    let changed = false;
+    const next = node.map((child) => {
+      const transformed = transform(child, language);
+      if (transformed !== child) changed = true;
+      return transformed;
+    });
+    return changed ? next : node;
+  }
   if (!isValidElement<{ children?: ReactNode }>(node)) return node;
   const originalProps = node.props as Record<string, unknown> & { children?: ReactNode };
+  if (originalProps.translate === "no") return node;
   const props: Record<string, unknown> = {};
+  let changed = false;
   for (const attr of translatedAttributes) {
     const value = originalProps[attr];
-    if (typeof value === "string") props[attr] = t(value, language);
+    if (typeof value === "string") {
+      const translated = t(value, language);
+      if (translated !== value) {
+        props[attr] = translated;
+        changed = true;
+      }
+    }
   }
-  if (originalProps.children !== undefined) props.children = transform(originalProps.children, language);
-  return cloneElement(node, props);
+  if (originalProps.children !== undefined) {
+    const nextChildren = transform(originalProps.children, language);
+    if (nextChildren !== originalProps.children) {
+      if (node.type === "option" && originalProps.value === undefined && typeof originalProps.children === "string") {
+        props.value = originalProps.children;
+      }
+      props.children = nextChildren;
+      changed = true;
+    }
+  }
+  return changed ? cloneElement(node, props) : node;
 }
 
 export function Localized({ language, children }: { language: Language; children: ReactNode }) {
-  return createElement("div", { className: "localized-content", style: { display: "contents" } }, Children.toArray(transform(children, language)));
+  return createElement(Fragment, null, language === "en" ? transform(children, language) : children);
 }

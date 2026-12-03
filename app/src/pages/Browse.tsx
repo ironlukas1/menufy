@@ -16,6 +16,8 @@ import { Localized, t } from "@/data/i18n";
 export type { Filters };
 export { MAX_PRICE };
 
+const EMPTY_FAVORITES: string[] = [];
+
 export type BrowseCtx = {
   f: Filters;
   set: (p: Partial<Filters>) => void;
@@ -125,7 +127,7 @@ export default function Browse() {
   const { slug } = useParams();
   const nav = useNavigate();
   const loc = useLocation();
-  const { geo, favorites, userPosition, locationRestored, requestLocation, language } = useProto();
+  const { geo, favorites, userPosition, locationRestored, markLocationApplied, requestLocation, language } = useProto();
   const [f, setF] = useState<Filters>(loadFilters);
   const [pending, setPending] = useState<Filters | null>(null);
   const [draft, setDraft] = useState("");
@@ -137,7 +139,6 @@ export default function Browse() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [bannerOff, setBannerOff] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
-  const lastAppliedPositionRef = useRef<typeof userPosition>(null);
   const isIndex = loc.pathname === "/";
 
   const set = (p: Partial<Filters>) => {
@@ -174,12 +175,18 @@ export default function Browse() {
 
   useEffect(() => {
     // A restored position must not overwrite filters the user saved earlier,
-    // and background restaurant refreshes must not re-apply the same position.
-    if (!userPosition || locationRestored || lastAppliedPositionRef.current === userPosition || !restaurants.length) return;
-    lastAppliedPositionRef.current = userPosition;
-    const near = restaurants.reduce((a, b) => (distanceKm(userPosition, a) <= distanceKm(userPosition, b) ? a : b));
+    // and a fresh position must only be applied once (not on background
+    // restaurant refreshes or after navigating away and back).
+    if (!userPosition || locationRestored || !restaurants.length) return;
+    markLocationApplied();
+    const supported = restaurants.filter((r) => Object.prototype.hasOwnProperty.call(LOCATIONS, r.city));
+    if (!supported.length) {
+      set({ sort: "distance" });
+      return;
+    }
+    const near = supported.reduce((a, b) => (distanceKm(userPosition, a) <= distanceKm(userPosition, b) ? a : b));
     set({ city: near.city, district: "Všetky časti", sort: "distance" });
-  }, [userPosition, locationRestored, restaurants]);
+  }, [userPosition, locationRestored, restaurants, markLocationApplied]);
 
   const results = useMemo(() => {
     return restaurants
@@ -214,12 +221,25 @@ export default function Browse() {
     setPinned(null);
   };
 
+  const favOnly = f.sort === "favorites";
+  const mapFavorites = favOnly ? favorites : EMPTY_FAVORITES;
   // All active filters narrow the markers together with the list; rating stays
   // visual (highlight/dim) so those restaurants remain visible on the map.
-  const mapItems = useMemo(
-    () => restaurants.filter((r) => matchesFilters(r, f, query, favorites)),
-    [f, query, favorites, restaurants],
-  );
+  const mapItems = useMemo(() => {
+    const mapFilter: Filters = {
+      day: f.day,
+      city: f.city,
+      district: f.district,
+      cuisines: f.cuisines,
+      excluded: f.excluded,
+      maxPrice: f.maxPrice,
+      delivery: f.delivery,
+      minRating: 0,
+      openAt: f.openAt,
+      sort: favOnly ? "favorites" : "rating",
+    };
+    return restaurants.filter((r) => matchesFilters(r, mapFilter, query, mapFavorites));
+  }, [f.day, f.city, f.district, f.cuisines, f.excluded, f.maxPrice, f.delivery, f.openAt, favOnly, query, mapFavorites, restaurants]);
 
   const pick = (s: string) => {
     setMapExpanded(false);
@@ -312,8 +332,8 @@ export default function Browse() {
               </button>
             </div>
             <SelectField label={t("Mestská časť", language)} value={panel.district} onChange={(v) => setPanel({ district: v })}>
-              {LOCATIONS[panel.city].map((d) => (
-                <option key={d}>{d}</option>
+              {(LOCATIONS[panel.city] ?? ["Všetky časti"]).map((d) => (
+                <option key={d} value={d}>{t(d, language)}</option>
               ))}
             </SelectField>
           </div>

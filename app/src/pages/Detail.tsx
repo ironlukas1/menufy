@@ -9,7 +9,7 @@ import { deliveryLinkUrl, mailtoHref, safeImageUrl, telHref, websiteUrl } from "
 import { openStatus } from "@/lib";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import RestaurantReviews from "@/components/RestaurantReviews";
-import { Localized, t } from "@/data/i18n";
+import { Localized, t, translateOpenStatus } from "@/data/i18n";
 import { useProto } from "@/proto/ProtoContext";
 
 export default function Detail() {
@@ -63,9 +63,9 @@ export default function Detail() {
         <div className="detail-banner" style={cover ? { backgroundImage: `url("${cover}")` } : undefined} />
         <div className="detail-id">
           <div className="detail-title">
-            <span className={`open-label ${status.open ? "" : "closed"}`}>{language === "en" ? (status.label === "Otvorené" ? "Open" : status.label === "Zatvorené" ? "Closed" : status.label.replace("Zatvára o", "Closes at")) : status.label}</span>
-            <h2>{r.name}</h2>
-            <p className="restaurant-type">{r.tagline}</p>
+            <span className={`open-label ${status.open ? "" : "closed"}`}>{translateOpenStatus(status.label, language)}</span>
+            <h2 translate="no">{r.name}</h2>
+            <p className="restaurant-type" translate="no">{r.tagline}</p>
             <a className="inline-link" href="#google-rating">{tx("Hodnotenie z Google Maps ↓")}</a>
           </div>
           <div className="detail-fav">
@@ -182,7 +182,7 @@ export default function Detail() {
         <div className="gallery">
           {gallery.map((image, i) => (
             <button key={`${image}-${i}`} className="gallery-item" onClick={() => setPhoto(i)} aria-label={`${tx("Zväčšiť fotku")} ${i + 1}`}>
-              <img src={image} alt={`${r.name} – fotka ${i + 1}`} loading="lazy" />
+              <img src={image} alt={`${r.name} – ${language === "en" ? "photo" : "fotka"} ${i + 1}`} loading="lazy" />
             </button>
           ))}
         </div>

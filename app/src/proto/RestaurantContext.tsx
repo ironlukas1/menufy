@@ -112,7 +112,10 @@ export function RestaurantProvider({ children }: { children: ReactNode }) {
   }, [revision]);
   useEffect(() => {
     const onFocus = () => {
-      if (Date.now() - lastFetchRef.current >= FOCUS_REFRESH_COOLDOWN_MS) refresh();
+      if (Date.now() - lastFetchRef.current >= FOCUS_REFRESH_COOLDOWN_MS) {
+        lastFetchRef.current = Date.now();
+        refresh();
+      }
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);

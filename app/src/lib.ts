@@ -23,7 +23,7 @@ const toMin = (s: string) => {
 };
 
 const range = (r: Pick<Restaurant, "hours">, day: number) => {
-  const m = r.hours[day]?.[1].match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
+  const m = r.hours[day]?.[1]?.match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
   return m ? { from: toMin(m[1]), to: toMin(m[2]), fromLabel: m[1], toLabel: m[2] } : null;
 };
 

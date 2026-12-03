@@ -3,7 +3,7 @@ import Icon from "@/components/Icon";
 import { ALLERGENS } from "@/data/allergens";
 import { emptyMenuItem, localDate, priceToCents, type MenuItemDraft, type OwnedRestaurant, type StoredMenu } from "@/data/owner";
 import { supabase } from "@/supabase";
-import { Localized } from "@/data/i18n";
+import { Localized, t } from "@/data/i18n";
 import { useProto } from "@/proto/ProtoContext";
 
 type EditingMenu = { id?: string; kind: "daily" | "standard"; date: string };
@@ -78,7 +78,7 @@ export default function OwnerMenuEditor({ restaurant, onPublished, onDirtyChange
     setNewKind("daily"); setNewDate(localDate(available)); setError(null); setMessage(null); setView("new");
   };
   const backToList = () => {
-    if (busy || (dirty && !window.confirm("Máte neuložené zmeny. Chcete ich zahodiť a vrátiť sa na zoznam menu?"))) return;
+    if (busy || (dirty && !window.confirm(t("Máte neuložené zmeny. Chcete ich zahodiť a vrátiť sa na zoznam menu?", language)))) return;
     setDirty(false); setEditing(null); setError(null); setView("list");
   };
   const existingMenu = menus.find((menu) => menu.kind === newKind && (newKind === "standard" || menu.date === newDate));
@@ -144,7 +144,7 @@ export default function OwnerMenuEditor({ restaurant, onPublished, onDirtyChange
               <span className="owner-menu-card-top"><span className="owner-menu-type"><Icon name={menu.kind === "daily" ? "calendar" : "menu"} size={18} />{menu.kind === "daily" ? "Denné menu" : "Stále menu"}</span><span className={`owner-status ${menu.status === "published" ? "active" : ""}`}>{menu.status === "published" ? "Zverejnené" : "Koncept"}</span></span>
               <span className="owner-menu-card-title">{menu.kind === "standard" ? (language === "en" ? "Your regular menu" : "Vaša stála ponuka") : dateLabel(menu.date!, language)}</span>
               {isToday && <span className="owner-menu-day">{language === "en" ? "Today" : "Dnes"}</span>}{menu.kind === "daily" && menu.date === localDate(tomorrow) && <span className="owner-menu-day">{language === "en" ? "Tomorrow" : "Zajtra"}</span>}
-              <span className="owner-menu-preview">{dishes.slice(0, 4).map((item, index) => <span className="owner-menu-preview-row" key={index}><span>{item.name}</span><strong>{money(item.price_cents, language)}</strong></span>)}{dishes.length === 0 && <span className="muted">Zatiaľ bez jedál</span>}{dishes.length > 4 && <span className="owner-menu-more">+ {dishes.length - 4} {language === "en" ? "more dishes" : `ďalších ${dishes.length - 4} jedál`}</span>}</span>
+              <span className="owner-menu-preview">{dishes.slice(0, 4).map((item, index) => <span className="owner-menu-preview-row" key={index}><span translate="no">{item.name}</span><strong>{money(item.price_cents, language)}</strong></span>)}{dishes.length === 0 && <span className="muted">Zatiaľ bez jedál</span>}{dishes.length > 4 && <span className="owner-menu-more">{language === "en" ? `+ ${dishes.length - 4} more ${dishes.length - 4 === 1 ? "dish" : "dishes"}` : `+ ďalších ${dishes.length - 4} jedál`}</span>}</span>
               <span className="owner-menu-card-bottom"><span>{dishes.length} {dishes.length === 1 ? "jedlo" : dishes.length < 5 && dishes.length > 1 ? "jedlá" : "jedál"}</span><span>Upraviť menu <Icon name="arrow" size={16} /></span></span>
             </button>;
           })}</div> : <div className="owner-menu-empty"><Icon name="menu" size={32} /><h4>{menus.length ? "Zatiaľ tu nie je žiadne menu tohto typu" : "Vaše prvé menu začína tu"}</h4><p className="muted">Pridajte jedlá, ceny a alergény. Menu si môžete najprv uložiť ako koncept.</p><button className="btn-primary" onClick={beginNew}>Vytvoriť nové menu</button></div>}

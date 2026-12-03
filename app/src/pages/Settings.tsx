@@ -221,8 +221,8 @@ export default function Settings() {
         <div className="toggle-row language-row">
           <div><strong>{tx("Jazyk")}</strong><small>{tx("Vyberte jazyk aplikácie")}</small></div>
           <div className="language-switch" role="radiogroup" aria-label={tx("Jazyk")}>
-            <button type="button" role="radio" aria-checked={language === "sk"} className={language === "sk" ? "active" : ""} onClick={() => setLanguage("sk")}>Slovenčina</button>
-            <button type="button" role="radio" aria-checked={language === "en"} className={language === "en" ? "active" : ""} onClick={() => setLanguage("en")}>English</button>
+            <button type="button" role="radio" aria-checked={language === "sk"} className={language === "sk" ? "active" : ""} translate="no" onClick={() => setLanguage("sk")}>Slovenčina</button>
+            <button type="button" role="radio" aria-checked={language === "en"} className={language === "en" ? "active" : ""} translate="no" onClick={() => setLanguage("en")}>English</button>
           </div>
         </div>
         <Toggle

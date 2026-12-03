@@ -117,13 +117,13 @@ jobs:
           # The edge proxy sets frame-ancestors for the embedded app on every
           # path, so API responses cannot assert 'none' here. Verify instead
           # that the SPA report-only policy is not applied to API responses.
-          api_headers=$(curl -sS -D - -o /dev/null "$url/api/v1/health" || true)
+          api_status=$(curl -fsS --retry 5 --retry-connrefused --retry-delay 3 -o /dev/null -w '%{http_code}' "$url/api/v1/health")
+          test "$api_status" = "200"
+          api_headers=$(curl -fsS --retry 5 --retry-connrefused --retry-delay 3 -D - -o /dev/null "$url/api/v1/health")
           if grep -qi '^content-security-policy-report-only:' <<<"$api_headers"; then
             echo '::error::API responses must not carry the SPA report-only CSP'
             exit 1
           fi
           grep -qi '^x-content-type-options: nosniff' <<<"$api_headers"
-          api_status=$(curl -fsS --retry 5 --retry-connrefused --retry-delay 3 -o /dev/null -w '%{http_code}' "$url/api/v1/health")
-          test "$api_status" = "200"
           echo "API /api/v1/health HTTP status: $api_status"
           echo "Deployment verification passed"

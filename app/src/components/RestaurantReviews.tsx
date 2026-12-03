@@ -163,13 +163,13 @@ export default function RestaurantReviews({ restaurant }: { restaurant: Restaura
           {reviews.map((review) => (
             <div className="review" key={review.id}>
               <div className="review-top">
-                <span className="mini-logo">{Array.from(review.author.trim())[0] ?? "?"}</span>
-                <strong>{review.author}</strong>
+                <span className="mini-logo" translate="no">{Array.from((review.author ?? "").trim())[0] ?? "?"}</span>
+                <strong translate="no">{review.author}</strong>
                 {review.user_id === userId && <small>{t("Vaša recenzia", language)}</small>}
                 <span className="rating-stars" aria-label={language === "en" ? `${review.stars} out of 5 stars` : `${review.stars} z 5 hviezdičiek`}>{stars(review.stars)}</span>
                 <small>{review.reviewed_on}</small>
               </div>
-              <p>{review.body}</p>
+              <p translate="no">{review.body}</p>
             </div>
           ))}
         </div>

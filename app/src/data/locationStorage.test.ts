@@ -14,6 +14,10 @@ test("denied state is remembered without a position", () => {
     position: null,
     denied: true,
   });
+  assert.deepEqual(parseLocation(JSON.stringify({ position: { lat: 48.1486, lng: 17.1077 }, denied: true })), {
+    position: null,
+    denied: true,
+  });
 });
 
 test("malformed or out-of-range data is discarded", () => {

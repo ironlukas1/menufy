@@ -20,7 +20,7 @@ export default function Saved() {
       </div>
       <div className="restaurant-list">
         {list.map((r) => (
-          <RestaurantCard key={r.slug} r={r} day={0} excluded={[]} maxPrice={99} query="" distance={distanceKm(USER_POS, r)} />
+          <RestaurantCard key={r.slug} r={r} day={0} excluded={[]} maxPrice={Infinity} query="" distance={distanceKm(USER_POS, r)} />
         ))}
         {list.length === 0 && (
           <div className="empty-state">

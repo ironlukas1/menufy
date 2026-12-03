@@ -9,7 +9,7 @@ import type { OwnedRestaurant } from "@/data/owner";
 import { useProto } from "@/proto/ProtoContext";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { supabase } from "@/supabase";
-import { Localized } from "@/data/i18n";
+import { Localized, t } from "@/data/i18n";
 
 const fields = { name: "", ico: "", city: "Bratislava", district: "Staré Mesto", address: "", email: "", phone: "", tagline: "", cuisine: "Slovenská", lat: "", lng: "" };
 const statusLabel = { pending: "Čaká na schválenie", active: "Schválená", hidden: "Nezverejnená" };
@@ -58,7 +58,7 @@ export default function Owners() {
   }, [userId]);
 
   useEffect(() => { void load(); }, [load, retry]);
-  const mayDiscard = () => !workspaceDirty || window.confirm("Máte neuložené zmeny. Chcete ich zahodiť?");
+  const mayDiscard = () => !workspaceDirty || window.confirm(t("Máte neuložené zmeny. Chcete ich zahodiť?", language));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (submitting.current || !userId || workspaceBusy || !mayDiscard()) return;
@@ -118,14 +118,14 @@ export default function Owners() {
               <div className="owner-form-grid">
                 <label>Názov reštaurácie<input required minLength={2} maxLength={120} value={form.name} onChange={(e) => patch("name", e.target.value)} autoComplete="organization" /></label>
                 <label>IČO<input required pattern="[0-9]{8}" maxLength={8} inputMode="numeric" value={form.ico} onChange={(e) => patch("ico", e.target.value)} placeholder="8 číslic" /></label>
-                <label>Mesto<select value={form.city} onChange={(e) => setForm((current) => ({ ...current, city: e.target.value, district: LOCATIONS[e.target.value][1], lat: "", lng: "" }))}>{Object.keys(LOCATIONS).map((city) => <option key={city}>{city}</option>)}</select></label>
-                <label>Mestská časť<select value={form.district} onChange={(e) => patch("district", e.target.value)}>{LOCATIONS[form.city].slice(1).map((district) => <option key={district}>{district}</option>)}</select></label>
+                <label>Mesto<select value={form.city} onChange={(e) => setForm((current) => ({ ...current, city: e.target.value, district: LOCATIONS[e.target.value][1], lat: "", lng: "" }))}>{Object.keys(LOCATIONS).map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
+                <label>Mestská časť<select value={form.district} onChange={(e) => patch("district", e.target.value)}>{LOCATIONS[form.city].slice(1).map((district) => <option key={district} value={district}>{district}</option>)}</select></label>
               </div>
               <label>Adresa<input required minLength={5} maxLength={200} value={form.address} onChange={(e) => patch("address", e.target.value)} autoComplete="street-address" placeholder="Ulica a číslo" /></label>
               <div className="owner-form-grid">
                 <label>Kontaktný e-mail<input required type="email" maxLength={254} value={form.email} onChange={(e) => patch("email", e.target.value)} autoComplete="email" /></label>
                 <label>Telefón<input required type="tel" minLength={5} maxLength={40} value={form.phone} onChange={(e) => patch("phone", e.target.value)} autoComplete="tel" /></label>
-                <label>Kuchyňa<select value={form.cuisine} onChange={(e) => patch("cuisine", e.target.value)}>{CUISINES.map((cuisine) => <option key={cuisine}>{cuisine}</option>)}</select></label>
+                <label>Kuchyňa<select value={form.cuisine} onChange={(e) => patch("cuisine", e.target.value)}>{CUISINES.map((cuisine) => <option key={cuisine} value={cuisine}>{cuisine}</option>)}</select></label>
                 <label>Krátky popis<input maxLength={200} value={form.tagline} onChange={(e) => patch("tagline", e.target.value)} placeholder="Čím je vaša kuchyňa výnimočná?" /></label>
               </div>
               <fieldset className="owner-fields"><legend>Poloha reštaurácie na mape</legend><p className="muted">Kliknite na mapu a označte presnú polohu podniku. Súradnice môžete zadať aj ručne.</p><OwnerLocationPicker city={form.city} lat={form.lat} lng={form.lng} disabled={busy} onPick={(lat, lng) => setForm((current) => ({ ...current, lat, lng }))} /><div className="owner-form-grid">

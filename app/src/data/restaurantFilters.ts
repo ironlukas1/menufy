@@ -2,6 +2,12 @@ import { dailyFor, type Restaurant } from "./restaurants.ts";
 import { nextAt, normalizeSearch, openStatus } from "../lib.ts";
 import { MAX_PRICE, type Filters } from "./filtersStorage.ts";
 
+export const displayedMenu = (r: Restaurant, day: number) => {
+  const dayMenu = dailyFor(r, day);
+  const usingStandard = Boolean(r.live && !dayMenu.length && r.standard.length);
+  return { items: usingStandard ? r.standard : dayMenu, usingStandard };
+};
+
 // Shared by the result list and the map. Rating is applied separately so the
 // map can highlight matching markers and dim the rest instead of hiding them.
 export const matchesFilters = (r: Restaurant, f: Filters, query: string, favorites: string[]) => {
@@ -14,8 +20,8 @@ export const matchesFilters = (r: Restaurant, f: Filters, query: string, favorit
 
   const q = normalizeSearch(query.trim());
   const hasPriceCap = f.maxPrice < MAX_PRICE;
-  const dayMenu = dailyFor(r, f.day);
-  const items = (r.live && !dayMenu.length ? r.standard : dayMenu).filter(
+  const { items: rawItems } = displayedMenu(r, f.day);
+  const items = rawItems.filter(
     (it) => (!hasPriceCap || it.price <= f.maxPrice) && !it.allergens.some((a) => f.excluded.includes(String(a))),
   );
   const publishesMenu = r.daily.some((d) => d.length) || r.standard.length > 0;

@@ -15,12 +15,13 @@ const links = [
 
 function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const loc = useLocation();
+  const { language } = useProto();
   const toTop = () => {
     if (loc.pathname === "/") window.scrollTo({ top: 0, behavior: "smooth" });
     onNavigate?.();
   };
   return (
-    <Link to="/" className="top-brand" aria-label="menufy – domov" onClick={toTop}>
+    <Link to="/" className="top-brand" aria-label={t("menufy – domov", language)} onClick={toTop}>
       <span className="top-brand-mark" />
       <span>menufy</span>
     </Link>
@@ -84,7 +85,7 @@ function TopBar() {
       <header className="top-bar">
         <div className="top-bar-inner">
           <Brand />
-          <nav className="top-nav" aria-label="Hlavná navigácia" ref={navRef}>
+          <nav className="top-nav" aria-label={t("Hlavná navigácia", language)} ref={navRef}>
             {links.map((l) => (
               <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
                 {t(l.label, language)}
@@ -98,7 +99,7 @@ function TopBar() {
           </nav>
           <div className="top-actions">
             {loggedIn ? (
-              <Link to="/settings" className="top-avatar" aria-label="Môj účet">
+              <Link to="/settings" className="top-avatar" aria-label={t("Môj účet", language)}>
                 <Icon name="user" size={18} />
               </Link>
             ) : (
@@ -152,7 +153,7 @@ function TopBar() {
 function BottomNav() {
   const { language } = useProto();
   return (
-    <nav className="bottom-nav" aria-label="Hlavná navigácia">
+    <nav className="bottom-nav" aria-label={t("Hlavná navigácia", language)}>
       {links.map((l) => (
         <NavLink key={l.to} to={l.to} end={l.end} className="bottom-tab">
           <Icon name={l.icon} size={22} />

@@ -47,6 +47,13 @@ test("unknown cities, districts, cuisines and allergens are discarded", () => {
   assert.equal(result.district, initialFilters.district);
   assert.deepEqual(result.cuisines, ["Vegánska"]);
   assert.deepEqual(result.excluded, ["7"]);
+
+  const collidingDistrict = parseFilters(JSON.stringify({
+    city: "Neznáme mesto",
+    district: "Staré Mesto",
+  }));
+  assert.equal(collidingDistrict.city, initialFilters.city);
+  assert.equal(collidingDistrict.district, initialFilters.district);
 });
 
 test("numeric values are clamped and enums are validated", () => {

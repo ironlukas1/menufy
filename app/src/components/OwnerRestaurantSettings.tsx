@@ -5,7 +5,7 @@ import OwnerLocationPicker from "@/components/OwnerLocationPicker";
 import { CUISINES, LOCATIONS } from "@/data/allergens";
 import type { OwnedRestaurant } from "@/data/owner";
 import { DELIVERY_PROVIDERS, deliveryLinkUrl, type DeliveryLink, IMAGE_EXTENSIONS, RESTAURANT_IMAGE_BUCKET, imageValidation, photoUploadError, openingDays, websiteUrl, type OpeningDay } from "@/data/restaurantSettings";
-import { Localized } from "@/data/i18n";
+import { Localized, t } from "@/data/i18n";
 import { useProto } from "@/proto/ProtoContext";
 import { prepareRestaurantPhoto } from "@/data/restaurantPhoto";
 import { restaurantImageUrl, supabase } from "@/supabase";
@@ -99,7 +99,7 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
     setForm((current) => current && { ...current, ...changes }); setDirty(true); setMessage(null); setError(null);
   };
   const reset = () => {
-    if (!profile || (dirty && !window.confirm("Chcete zahodiť neuložené nastavenia reštaurácie?"))) return;
+    if (!profile || (dirty && !window.confirm(t("Chcete zahodiť neuložené nastavenia reštaurácie?", language)))) return;
     setForm(toForm(profile)); setFile(null); setLocalPreview(null); setPhotoError(null); setDirty(false); setError(null); setMessage(null);
     if (fileInput.current) fileInput.current.value = "";
   };
@@ -181,22 +181,22 @@ export default function OwnerRestaurantSettings({ restaurant, onSaved, onDirtyCh
         <div className="owner-settings-section"><div className="owner-settings-section-heading"><Icon name="info" size={20} /><div><h4>Základné údaje</h4><p>IČO: {profile.ico} · {profile.status === "active" ? "Schválená reštaurácia" : "Reštaurácia zatiaľ nie je verejná"}</p></div></div>
           <label>Názov reštaurácie<input required minLength={2} maxLength={120} value={form.name} onChange={(e) => patch({ name: e.target.value })} autoComplete="organization" /></label>
           <label>Krátky popis<textarea rows={2} maxLength={200} value={form.tagline} onChange={(e) => patch({ tagline: e.target.value })} placeholder="Čím je vaša kuchyňa výnimočná?" /></label>
-          <label>Kuchyňa<select value={form.cuisine} onChange={(e) => patch({ cuisine: e.target.value })}>{CUISINES.map((cuisine) => <option key={cuisine}>{cuisine}</option>)}</select></label>
+          <label>Kuchyňa<select value={form.cuisine} onChange={(e) => patch({ cuisine: e.target.value })}>{CUISINES.map((cuisine) => <option key={cuisine} value={cuisine}>{cuisine}</option>)}</select></label>
         </div>
         <div className="owner-settings-section"><div className="owner-settings-section-heading"><Icon name="phone" size={20} /><div><h4>Kontakt</h4><p>Kontaktné údaje pre vašich hostí.</p></div></div><div className="owner-form-grid">
           <label>E-mail<input required type="email" maxLength={254} value={form.email} onChange={(e) => patch({ email: e.target.value })} autoComplete="email" /></label>
           <label>Telefón<input required minLength={5} maxLength={40} type="tel" value={form.phone} onChange={(e) => patch({ phone: e.target.value })} autoComplete="tel" /></label>
         </div><label>Webová stránka<input type="text" inputMode="url" maxLength={300} value={form.web} onChange={(e) => patch({ web: e.target.value })} placeholder="https://vasarestauracia.sk" /></label></div>
         <div className="owner-settings-section"><div className="owner-settings-section-heading"><Icon name="location" size={20} /><div><h4>Adresa a poloha</h4><p>Kliknutím na mapu upravíte polohu podniku.</p></div></div><div className="owner-form-grid">
-          <label>Mesto<select value={form.city} onChange={(e) => patch({ city: e.target.value, district: LOCATIONS[e.target.value][1], lat: "", lng: "" })}>{Object.keys(LOCATIONS).map((city) => <option key={city}>{city}</option>)}</select></label>
-          <label>Mestská časť<select value={form.district} onChange={(e) => patch({ district: e.target.value })}>{!LOCATIONS[form.city]?.includes(form.district) && <option>{form.district}</option>}{LOCATIONS[form.city]?.slice(1).map((district) => <option key={district}>{district}</option>)}</select></label>
+          <label>Mesto<select value={form.city} onChange={(e) => patch({ city: e.target.value, district: LOCATIONS[e.target.value][1], lat: "", lng: "" })}>{Object.keys(LOCATIONS).map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
+          <label>Mestská časť<select value={form.district} onChange={(e) => patch({ district: e.target.value })}>{!LOCATIONS[form.city]?.includes(form.district) && <option value={form.district}>{form.district}</option>}{LOCATIONS[form.city]?.slice(1).map((district) => <option key={district} value={district}>{district}</option>)}</select></label>
         </div><label>Adresa<input required minLength={5} maxLength={200} value={form.address} onChange={(e) => patch({ address: e.target.value })} autoComplete="street-address" /></label>
           <OwnerLocationPicker city={form.city} lat={form.lat} lng={form.lng} disabled={busy} onPick={(lat, lng) => patch({ lat, lng })} />
           <div className="owner-form-grid"><label>Zemepisná šírka<input required type="number" min={-90} max={90} step="any" value={form.lat} onChange={(e) => patch({ lat: e.target.value })} /></label><label>Zemepisná dĺžka<input required type="number" min={-180} max={180} step="any" value={form.lng} onChange={(e) => patch({ lng: e.target.value })} /></label></div>
         </div>
         <div className="owner-settings-section"><div className="owner-settings-section-heading"><Icon name="clock" size={20} /><div><h4>Otváracie hodiny</h4><p>Uveďte čas otvorenia pre každý deň.</p></div></div>
           <label className="owner-settings-check"><input type="checkbox" checked={form.showHours} onChange={(e) => patch({ showHours: e.target.checked })} />Zobraziť otváracie hodiny</label>
-          {form.showHours && <div className="owner-opening-hours">{form.hours.map((day, index) => <div className="owner-opening-day" key={day.day}><strong>{day.day}</strong><label className="owner-settings-check"><input type="checkbox" checked={day.closed} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, closed: e.target.checked } : entry) })} />Zatvorené</label>{!day.closed && <div><label><span className="review-sr-only">{day.day} – otvorené od</span><input required aria-label={`${day.day} – otvorené od`} inputMode="numeric" maxLength={5} pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value={day.open} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, open: e.target.value } : entry) })} /></label><span>–</span><label><span className="review-sr-only">{day.day} – otvorené do</span><input required aria-label={`${day.day} – otvorené do`} inputMode="numeric" maxLength={5} pattern="(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)" value={day.close} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, close: e.target.value } : entry) })} /></label></div>}</div>)}</div>}
+          {form.showHours && <div className="owner-opening-hours">{form.hours.map((day, index) => <div className="owner-opening-day" key={day.day}><strong>{day.day}</strong><label className="owner-settings-check"><input type="checkbox" checked={day.closed} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, closed: e.target.checked } : entry) })} />Zatvorené</label>{!day.closed && <div><label><span className="review-sr-only">{day.day} – otvorené od</span><input required aria-label={`${t(day.day, language)} ${t("– otvorené od", language)}`} inputMode="numeric" maxLength={5} pattern="([01][0-9]|2[0-3]):[0-5][0-9]" value={day.open} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, open: e.target.value } : entry) })} /></label><span>–</span><label><span className="review-sr-only">{day.day} – otvorené do</span><input required aria-label={`${t(day.day, language)} ${t("– otvorené do", language)}`} inputMode="numeric" maxLength={5} pattern="(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)" value={day.close} onChange={(e) => patch({ hours: form.hours.map((entry, i) => i === index ? { ...entry, close: e.target.value } : entry) })} /></label></div>}</div>)}</div>}
         </div>
         <div className="owner-settings-section">
           <div className="owner-settings-section-heading"><Icon name="truck" size={20} /><div><h4>Donáška</h4><p>Pridajte odkazy, cez ktoré si hostia môžu objednať jedlo.</p></div></div>

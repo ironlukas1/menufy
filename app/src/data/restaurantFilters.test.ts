@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { initialFilters, MAX_PRICE } from "./filtersStorage.ts";
-import { matchesFilters } from "./restaurantFilters.ts";
+import { displayedMenu, matchesFilters } from "./restaurantFilters.ts";
 import type { Restaurant } from "./restaurants.ts";
 
 const place = (overrides: Partial<Restaurant> = {}) => ({
@@ -56,4 +56,14 @@ test("maxPrice at MAX_PRICE acts as unlimited while lower values cap prices", ()
   });
   assert.equal(matchesFilters(pricey, { ...initialFilters, maxPrice: MAX_PRICE }, "", []), true);
   assert.equal(matchesFilters(pricey, { ...initialFilters, maxPrice: MAX_PRICE - 1 }, "", []), false);
+});
+
+test("displayedMenu falls back to standard menu for live restaurants without daily menu", () => {
+  const standardItem = { name: "Bryndzové halušky", desc: "", weight: "", allergens: [], price: 10, tag: "" };
+  const standardOnly = place({ daily: [[]], standard: [standardItem] });
+  assert.deepEqual(displayedMenu(standardOnly, 0), { items: [standardItem], usingStandard: true });
+  assert.equal(matchesFilters(standardOnly, initialFilters, "halusky", []), true);
+
+  const nonLive = place({ live: false, daily: [[]], standard: [standardItem] });
+  assert.deepEqual(displayedMenu(nonLive, 0), { items: [], usingStandard: false });
 });

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { supabase } from "@/supabase";
 import { loadLocation, saveLocation } from "@/data/locationStorage";
@@ -20,6 +20,7 @@ type Proto = {
   setGeo: (g: "granted" | "denied") => void;
   userPosition: { lat: number; lng: number } | null;
   locationRestored: boolean;
+  markLocationApplied: () => void;
   locationError: string | null;
   requestLocation: () => void;
   favorites: string[];
@@ -114,16 +115,25 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
   };
   const [storedLocation] = useState(loadLocation);
   const [geo, setGeoState] = useState<Proto["geo"]>(
-    storedLocation.position ? "granted" : storedLocation.denied ? "denied" : "unknown",
+    storedLocation.denied ? "denied" : storedLocation.position ? "granted" : "unknown",
   );
-  const [userPosition, setUserPosition] = useState<Proto["userPosition"]>(storedLocation.position);
-  const [locationRestored, setLocationRestored] = useState(!!storedLocation.position);
+  const [userPosition, setUserPosition] = useState<Proto["userPosition"]>(
+    storedLocation.denied ? null : storedLocation.position,
+  );
+  const [locationRestored, setLocationRestored] = useState(!storedLocation.denied && !!storedLocation.position);
+  const markLocationApplied = useCallback(() => setLocationRestored(true), []);
   const [locationError, setLocationError] = useState<string | null>(null);
   const locating = useRef(false);
 
   const setGeo = (next: "granted" | "denied") => {
     setGeoState(next);
-    saveLocation({ position: userPosition, denied: next === "denied" });
+    if (next === "denied") {
+      setUserPosition(null);
+      setLocationRestored(false);
+      saveLocation({ position: null, denied: true });
+    } else {
+      saveLocation({ position: userPosition, denied: false });
+    }
   };
 
   const requestLocation = () => {
@@ -146,8 +156,14 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
       };
     const onError = (error: GeolocationPositionError) => {
         locating.current = false;
-        if (error.code === 1) saveLocation({ position: userPosition, denied: true });
-        setGeoState(userPosition ? "granted" : "denied");
+        if (error.code === 1) {
+          setUserPosition(null);
+          setLocationRestored(false);
+          saveLocation({ position: null, denied: true });
+          setGeoState("denied");
+        } else {
+          setGeoState(userPosition ? "granted" : "denied");
+        }
         setLocationError(error.code === 1
           ? "Povoľte prístup k polohe v nastaveniach prehliadača a skúste znova."
           : error.code === 3
@@ -256,6 +272,7 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
     setGeo,
     userPosition,
     locationRestored,
+    markLocationApplied,
     locationError,
     requestLocation,
     favorites,

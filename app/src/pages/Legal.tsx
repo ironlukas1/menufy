@@ -62,6 +62,7 @@ const contact = (
 );
 
 export function Terms() {
+  const { language } = useProto();
   return (
     <LegalPage
       title="Podmienky používania"
@@ -146,7 +147,7 @@ export function Terms() {
             </p>
           ),
         },
-        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a> a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
+        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a>{language === "en" ? " and " : " a "}<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
         { id: "kontakt", title: "Kontakt", body: contact },
       ]}
     />
@@ -154,6 +155,7 @@ export function Terms() {
 }
 
 export function Privacy() {
+  const { language } = useProto();
   return (
     <LegalPage
       title="Ochrana osobných údajov"
@@ -237,7 +239,7 @@ export function Privacy() {
             </>
           ),
         },
-        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a> a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
+        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a>{language === "en" ? " and " : " a "}<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
         { id: "kontakt", title: "Kontakt", body: contact },
       ]}
     />

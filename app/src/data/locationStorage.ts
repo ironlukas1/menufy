@@ -18,6 +18,9 @@ export function parseLocation(raw: string | null): StoredLocation {
   }
   if (!isRecord(value)) return empty;
 
+  const denied = value.denied === true;
+  if (denied) return { position: null, denied: true };
+
   let position: Position | null = null;
   if (isRecord(value.position)) {
     const { lat, lng } = value.position;
@@ -28,7 +31,7 @@ export function parseLocation(raw: string | null): StoredLocation {
       position = { lat, lng };
     }
   }
-  return { position, denied: value.denied === true };
+  return { position, denied: false };
 }
 
 export function loadLocation(): StoredLocation {
