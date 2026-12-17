@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import Icon from "@/components/Icon";
 import { useRestaurants } from "@/proto/RestaurantContext";
 
@@ -11,12 +12,10 @@ export default function SearchBox({
   applied,
   onApply,
   onSubmit,
-  onOpen,
 }: {
   applied: string;
   onApply: (q: string) => void;
   onSubmit: () => void;
-  onOpen: (slug: string) => void;
 }) {
   const { restaurants } = useRestaurants();
   const [draft, setDraft] = useState(applied);
@@ -28,13 +27,17 @@ export default function SearchBox({
   const places = q ? restaurants.filter((r) => r.name.toLocaleLowerCase("sk").includes(q)).slice(0, 4) : [];
   const dishes = useMemo(() => {
     if (!q) return [];
-    const seen = new Map<string, { name: string; place: string }>();
+    // One row per restaurant, so a dish served in several places lists all of
+    // them and the tap opens the exact restaurant the user picked.
+    const seen = new Map<string, { name: string; place: string; slug: string }>();
     restaurants.forEach((r) =>
       [...r.daily.flat(), ...r.standard].forEach((it) => {
-        if (it.name.toLocaleLowerCase("sk").includes(q) && !seen.has(it.name)) seen.set(it.name, { name: it.name, place: r.name });
+        const key = `${r.slug}|${it.name}`;
+        if (it.name.toLocaleLowerCase("sk").includes(q) && !seen.has(key))
+          seen.set(key, { name: it.name, place: r.name, slug: r.slug });
       }),
     );
-    return [...seen.values()].slice(0, 5);
+    return [...seen.values()].slice(0, 6);
   }, [q, restaurants]);
   const show = focus && q && (places.length > 0 || dishes.length > 0);
 
@@ -55,8 +58,8 @@ export default function SearchBox({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={() => setFocus(true)}
-        onBlur={() => setTimeout(() => setFocus(false), 120)}
-        placeholder="Hľadať jedlo (napr. sviečková) alebo reštauráciu…"
+        onBlur={() => setTimeout(() => setFocus(false), 220)}
+        placeholder="Hľadať jedlo alebo reštauráciu"
         aria-label="Hľadať jedlo alebo reštauráciu"
         role="combobox"
         aria-expanded={!!show}
@@ -83,13 +86,13 @@ export default function SearchBox({
             <>
               <span className="search-group">Reštaurácie</span>
               {places.map((r) => (
-                <button key={r.slug} onMouseDown={() => onOpen(r.slug)} role="option">
+                <Link key={r.slug} to={`/restaurant/${r.slug}`} onClick={() => setFocus(false)} role="option">
                   <span className="mini-logo">{r.initials}</span>
                   <span>
                     {r.name}
                     <small>{r.address}</small>
                   </span>
-                </button>
+                </Link>
               ))}
             </>
           )}
@@ -97,11 +100,13 @@ export default function SearchBox({
             <>
               <span className="search-group">Jedlá</span>
               {dishes.map((d) => (
-                <button
-                  key={d.name}
-                  onMouseDown={() => {
+                <Link
+                  key={`${d.slug}|${d.name}`}
+                  to={`/restaurant/${d.slug}`}
+                  onClick={() => {
                     setDraft(d.name);
                     onApply(d.name);
+                    setFocus(false);
                   }}
                   role="option"
                 >
@@ -110,9 +115,9 @@ export default function SearchBox({
                   </span>
                   <span>
                     {d.name}
-                    <small>napr. {d.place}</small>
+                    <small>v {d.place}</small>
                   </span>
-                </button>
+                </Link>
               ))}
             </>
           )}

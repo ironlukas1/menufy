@@ -49,7 +49,15 @@ export function RestaurantProvider({ children }: { children: ReactNode }) {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
-  const value = useMemo(() => ({ restaurants: [...prototypeRestaurants, ...liveRestaurants], loading, refresh }), [liveRestaurants, loading, refresh]);
+  const value = useMemo(() => {
+    // A restaurant that came from the portal is also in the bundled prototype
+    // data, so it would show up twice (twice in Obľúbené, twice in results).
+    // Keep one entry per slug, with the portal version winning.
+    const bySlug = new Map<string, Restaurant>();
+    for (const r of prototypeRestaurants) bySlug.set(r.slug, r);
+    for (const r of liveRestaurants) bySlug.set(r.slug, r);
+    return { restaurants: [...bySlug.values()], loading, refresh };
+  }, [liveRestaurants, loading, refresh]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useRestaurants() {

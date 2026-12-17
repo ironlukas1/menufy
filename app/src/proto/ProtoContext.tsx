@@ -43,6 +43,19 @@ const write = (k: string, v: string) => {
   }
 };
 
+const FAVORITES_KEY = "menufy-favorites";
+
+/** Favourites are kept on the device as well, so a heart stays filled even
+ * when a save request fails (offline, expired session) and survives a reload. */
+const readFavorites = (): string[] => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((slug): slug is string => typeof slug === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 export function ProtoProvider({ children }: { children: ReactNode }) {
   const [loggedIn, setLoggedInState] = useState(read("menufy-auth") === "1");
   const [email, setEmail] = useState("");
@@ -121,18 +134,41 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
   };
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(readFavorites);
 
   useEffect(() => {
-    if (!userId) return setFavorites([]);
+    if (!userId) return;
     let live = true;
+
+    const saveFavorites = async (slugs: string[]) => {
+      if (slugs.length === 0) return;
+      const { data } = await supabase.from("restaurants").select("id, slug").in("slug", slugs);
+      if (!data?.length) return;
+      // ignoreDuplicates keeps a second tap on the same heart from failing
+      await supabase
+        .from("favorites")
+        .upsert(
+          data.map((r) => ({ user_id: userId, restaurant_id: r.id })),
+          { onConflict: "user_id,restaurant_id", ignoreDuplicates: true },
+        );
+    };
+
     Promise.all([
       supabase.from("favorites").select("restaurants(slug)").order("created_at"),
       supabase.from("preferences").select("*").maybeSingle(),
     ]).then(([f, p]) => {
       if (!live) return;
       // many-to-one embed returns an object; the untyped client types it as an array
-      if (f.data) setFavorites(f.data.map((r) => (r.restaurants as unknown as { slug: string }).slug));
+      const stored = (f.data ?? [])
+        .map((r) => (r.restaurants as unknown as { slug: string } | null)?.slug)
+        .filter((slug): slug is string => typeof slug === "string");
+      // Anything saved on this device but missing on the server is pushed back,
+      // so a tap that happened offline is not silently lost.
+      const local = readFavorites();
+      const merged = Array.from(new Set([...stored, ...local]));
+      setFavorites(merged);
+      write(FAVORITES_KEY, JSON.stringify(merged));
+      void saveFavorites(merged.filter((slug) => !stored.includes(slug)));
       if (p.data) {
         setThemeState(p.data.theme);
         setNotifyState({ daily: p.data.notify_daily, fav: p.data.notify_fav, promo: p.data.notify_promo });
@@ -145,16 +181,20 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
 
   const toggleFavorite = (slug: string) => {
     const adding = !favorites.includes(slug);
-    setFavorites((f) => (adding ? [...f, slug] : f.filter((x) => x !== slug)));
+    const next = adding ? [...favorites, slug] : favorites.filter((x) => x !== slug);
+    setFavorites(next);
+    write(FAVORITES_KEY, JSON.stringify(next));
     if (!userId) return;
     void (async () => {
-      const r = await supabase.from("restaurants").select("id").eq("slug", slug).single();
-      const { error } = r.error
-        ? r
-        : adding
-          ? await supabase.from("favorites").insert({ user_id: userId, restaurant_id: r.data.id })
-          : await supabase.from("favorites").delete().eq("restaurant_id", r.data.id);
-      if (error) setFavorites((f) => (adding ? f.filter((x) => x !== slug) : [...f, slug]));
+      const { data } = await supabase.from("restaurants").select("id").eq("slug", slug).maybeSingle();
+      if (!data) return;
+      if (adding) {
+        await supabase
+          .from("favorites")
+          .upsert({ user_id: userId, restaurant_id: data.id }, { onConflict: "user_id,restaurant_id", ignoreDuplicates: true });
+      } else {
+        await supabase.from("favorites").delete().eq("user_id", userId).eq("restaurant_id", data.id);
+      }
     })();
   };
   const [systemDark, setSystemDark] = useState(

@@ -1,7 +1,6 @@
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
-import AreaPicker from "./AreaPicker";
 import DragRail from "./DragRail";
 import Portal from "./Portal";
 import SearchBox from "./SearchBox";
@@ -10,12 +9,94 @@ import { useUi } from "@/proto/UiContext";
 import { isNative } from "@/native";
 
 const links = [
-  { to: "/", label: "Domov", icon: "home", auth: false, end: true },
-  { to: "/saved", label: "Uložené", icon: "heart", auth: true, end: false },
-  { to: "/notifications", label: "Upozornenia", icon: "bell", auth: true, end: false },
-  { to: "/owners", label: "Vlastníš reštauráciu?", icon: "store", auth: false, end: false },
-  { to: "/settings", label: "Nastavenia", icon: "settings", auth: false, end: false },
+  { to: "/", label: "Domov", icon: "home", end: true },
+  { to: "/saved", label: "Uložené", icon: "heart", end: false },
+  { to: "/notifications", label: "Upozornenia", icon: "bell", end: false },
+  { to: "/account", label: "Účet", icon: "user", end: false },
 ] as const;
+
+/** Tab order for horizontal swipes in the native shell. */
+const TAB_ORDER = links.map((l) => l.to);
+
+/**
+ * The tab a path belongs to. Pages that are not tabs themselves (a restaurant
+ * detail, sign-in, legal pages) count as part of Domov, so a swipe still works
+ * on them instead of doing nothing.
+ */
+function tabIndexFor(pathname: string) {
+  // Settings, legal pages and a restaurant detail are not tabs of their own:
+  // settings belongs to Účet, everything else counts as part of Domov.
+  const path = pathname === "/settings" || pathname.startsWith("/settings/") ? "/account" : pathname;
+  const index = TAB_ORDER.findIndex((to) =>
+    to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`),
+  );
+  return index === -1 ? 0 : index;
+}
+
+/**
+ * Swiping left/right on the native app moves to the next/previous tab. Swipes
+ * that start on an interactive control or a horizontally scrollable list are
+ * left alone, and vertical scrolling never switches the tab.
+ */
+function useSwipeTabs(swipeTo: (to: string, forward: boolean) => void) {
+  const { panel } = useUi();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!isNative || panel) return;
+    const blocked =
+      "input, textarea, select, [data-rail-item], .drag-rail, .field-list, .choice-list, .search-menu, .filters-overlay, .map-overlay, .lightbox, [role='slider']";
+    // Touch events, not pointer events: the browser cancels a pointer as soon
+    // as it starts scrolling, while touchend still arrives and the gesture can
+    // be judged on where the finger ended up.
+    let start: { x: number; y: number } | null = null;
+
+    const onStart = (e: TouchEvent) => {
+      start = null;
+      if (e.touches.length !== 1) return;
+      if ((e.target as HTMLElement | null)?.closest(blocked)) return;
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      const from = start;
+      start = null;
+      const touch = e.changedTouches[0];
+      if (!from || !touch) return;
+      const dx = touch.clientX - from.x;
+      const dy = touch.clientY - from.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      const isTab = TAB_ORDER.includes(pathname as (typeof TAB_ORDER)[number]);
+      let next = tabIndexFor(pathname) + (dx < 0 ? 1 : -1);
+      // On a page that is not a tab (sign-in, a restaurant detail) a right
+      // swipe has nowhere before Domov; take it home rather than ignoring it.
+      if (next < 0 && !isTab) next = 0;
+      if (next < 0 || next >= TAB_ORDER.length) return;
+      // A swipe can still be followed by a click on whatever was under the
+      // finger (a restaurant card, say), which would undo the tab change.
+      const swallow = (ev: MouseEvent) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      document.addEventListener("click", swallow, true);
+      setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+      swipeTo(TAB_ORDER[next], dx < 0);
+    };
+
+    const onCancel = () => {
+      start = null;
+    };
+
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
+    };
+  }, [swipeTo, pathname, panel]);
+}
 
 function Brand() {
   const loc = useLocation();
@@ -30,12 +111,17 @@ function Brand() {
   );
 }
 
+const CHROME = [
+  { key: "map", label: "Mapa", close: "Zavrieť mapu", icon: "map" },
+  { key: "filters", label: "Filtre", close: "Zavrieť filtre", icon: "filter" },
+  { key: "search", label: "Hľadať", close: "Zavrieť hľadanie", icon: "search" },
+] as const;
+
 function TopBar() {
   const { loggedIn, email } = useProto();
   const { panel, togglePanel, setPanel, activeFilters, query, setQuery } = useUi();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
-  const nav = useNavigate();
   const isHome = loc.pathname === "/";
 
   // The open window lives in the URL, so a route change already closes it.
@@ -65,52 +151,46 @@ function TopBar() {
       <header className="top-bar">
         <div className="top-bar-inner">
           <Brand />
-          {isHome && <AreaPicker />}
           <nav className="top-nav" aria-label="Hlavná navigácia">
-            {links.map((l) => (
-              <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
+            {links.map((l, i) => (
+              <NavLink
+                key={l.to}
+                to={l.to}
+                end={l.end}
+                className={`top-link${tabIndexFor(loc.pathname) === i ? " active" : ""}`}
+              >
                 {l.label}
               </NavLink>
             ))}
           </nav>
           <div className="top-actions">
-            {isHome && (
+            <div className={`bar-slot bar-slot-rail${isHome ? "" : " is-out"}`} aria-hidden={!isHome}>
+              <div className="bar-slot-inner">
               <DragRail className="top-chrome" label="Hľadať, filtre a mapa" role="toolbar">
-                <button
-                  data-rail-item=""
-                  className={`chrome-btn${panel === "map" ? " active" : ""}`}
-                  onClick={() => togglePanel("map")}
-                  aria-label="Mapa"
-                  aria-pressed={panel === "map"}
-                  aria-expanded={panel === "map"}
-                >
-                  <Icon name="map" size={20} />
-                </button>
-                <button
-                  data-rail-item=""
-                  className={`chrome-btn${panel === "filters" ? " active" : ""}`}
-                  onClick={() => togglePanel("filters")}
-                  aria-label="Filtre"
-                  aria-pressed={panel === "filters"}
-                  aria-expanded={panel === "filters"}
-                >
-                  <Icon name="filter" size={20} />
-                  {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}
-                </button>
-                <button
-                  data-rail-item=""
-                  className={`chrome-btn${panel === "search" ? " active" : ""}`}
-                  onClick={() => togglePanel("search")}
-                  aria-label="Hľadať"
-                  aria-pressed={panel === "search"}
-                  aria-expanded={panel === "search"}
-                >
-                  <Icon name="search" size={20} />
-                </button>
+                {CHROME.map(({ key, label, close, icon }) => {
+                  const active = panel === key;
+                  return (
+                    <button
+                      key={key}
+                      data-rail-item=""
+                      className={`chrome-btn${active ? " active" : ""}`}
+                      onClick={() => togglePanel(key)}
+                      aria-label={active ? close : label}
+                      aria-pressed={active}
+                      aria-expanded={active}
+                    >
+                      <Icon name={active ? "close" : icon} size={active ? 22 : 20} />
+                      {key === "filters" && activeFilters > 0 && !active && (
+                        <span className="filter-count">{activeFilters}</span>
+                      )}
+                    </button>
+                  );
+                })}
               </DragRail>
-            )}
+              </div>
+            </div>
             {loggedIn ? (
-              <Link to="/settings" className="top-avatar" aria-label="Môj účet">
+              <Link to="/account" className="top-avatar" aria-label="Môj účet">
                 <Icon name="user" size={18} />
               </Link>
             ) : (
@@ -169,12 +249,7 @@ function TopBar() {
               aria-label="Hľadať"
               onClick={(e) => e.stopPropagation()}
             >
-              <SearchBox
-                applied={query}
-                onApply={setQuery}
-                onSubmit={submitSearch}
-                onOpen={(slug) => nav(`/restaurant/${slug}`)}
-              />
+              <SearchBox applied={query} onApply={setQuery} onSubmit={submitSearch} />
             </div>
           </div>
         </Portal>
@@ -184,13 +259,39 @@ function TopBar() {
 }
 
 function BottomNav() {
+  const { pathname } = useLocation();
+  const rail = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const index = tabIndexFor(pathname);
+
+  // The active pill is one element that slides between tabs, so switching
+  // looks like a movement instead of a jump between two highlights.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = rail.current;
+      if (!el) return;
+      const pad = 5;
+      const gap = 2;
+      const w = (el.clientWidth - pad * 2 - gap * (links.length - 1)) / links.length;
+      setPill({ x: pad + index * (w + gap), w });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [index]);
+
   return (
-    <DragRail className="bottom-nav" label="Hlavná navigácia" role="navigation">
-      {links.map((l) => (
-        <NavLink key={l.to} to={l.to} end={l.end} className="bottom-tab" data-rail-item="">
-          <Icon name={l.icon} size={22} />
-          <span>{l.to === "/owners" ? "Môj podnik" : l.label}</span>
-        </NavLink>
+    <DragRail className="bottom-nav" label="Hlavná navigácia" role="navigation" railRef={rail}>
+      <span
+        className="bottom-pill"
+        style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { opacity: 0 }}
+        aria-hidden="true"
+      />
+      {links.map((l, i) => (
+        <Link key={l.to} to={l.to} className={`bottom-tab${index === i ? " active" : ""}`} data-rail-item="">
+          <Icon name={l.icon} size={22} filled={index === i && l.icon === "heart"} />
+          <span>{l.label}</span>
+        </Link>
       ))}
     </DragRail>
   );
@@ -251,8 +352,50 @@ function ScrollLock() {
   return null;
 }
 
+/**
+ * A swipe slides the old page out and the new one in from the side the finger
+ * moved towards, so moving between tabs reads as one movement.
+ */
+function useSwipeTransition() {
+  const nav = useNavigate();
+  const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
+  const [dir, setDir] = useState<"next" | "prev">("next");
+  const timers = useRef<number[]>([]);
+
+  useEffect(
+    () => () => {
+      timers.current.forEach((t) => window.clearTimeout(t));
+    },
+    [],
+  );
+
+  const swipeTo = useCallback(
+    (to: string, forward: boolean) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        nav(to);
+        return;
+      }
+      timers.current.forEach((t) => window.clearTimeout(t));
+      setDir(forward ? "next" : "prev");
+      setPhase("out");
+      timers.current = [
+        window.setTimeout(() => {
+          nav(to);
+          setPhase("in");
+          timers.current = [window.setTimeout(() => setPhase("idle"), 320)];
+        }, 160),
+      ];
+    },
+    [nav],
+  );
+
+  return { phase, dir, swipeTo };
+}
+
 export default function Layout() {
   const loc = useLocation();
+  const { phase, dir, swipeTo } = useSwipeTransition();
+  useSwipeTabs(swipeTo);
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [loc.pathname]);
@@ -260,7 +403,7 @@ export default function Layout() {
     <div className="app-shell">
       <ScrollLock />
       <TopBar />
-      <main>
+      <main className={phase === "idle" ? undefined : `swipe-${phase}-${dir}`}>
         <RouteBoundary key={loc.pathname}>
           <Outlet />
         </RouteBoundary>

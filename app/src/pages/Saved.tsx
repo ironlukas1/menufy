@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import Icon from "@/components/Icon";
 import RestaurantCard from "@/components/RestaurantCard";
@@ -8,14 +9,17 @@ import { useProto } from "@/proto/ProtoContext";
 export default function Saved() {
   const { restaurants } = useRestaurants();
   const { favorites } = useProto();
-  const list = restaurants.filter((r) => favorites.includes(r.slug));
+  // Snapshot of what was saved when the page opened, so un-hearting a card
+  // keeps it on screen and the heart can be tapped back on right away.
+  const [opened] = useState(favorites);
+  const list = restaurants.filter((r) => opened.includes(r.slug) || favorites.includes(r.slug));
 
   return (
     <div className="page">
       <div className="page-head">
         <p className="section-kicker">Obľúbené</p>
         <h2>Uložené reštaurácie</h2>
-        <p className="muted">{list.length} uložených</p>
+        <p className="muted">{favorites.length} uložených</p>
       </div>
       <div className="restaurant-list">
         {list.map((r) => (

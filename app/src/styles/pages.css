@@ -57,8 +57,8 @@ a { color: inherit; }
 .search-box { position: relative; }
 .search-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; padding: 6px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
 .search-group { display: block; padding: 8px 10px 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.search-menu button { width: 100%; padding: 8px 10px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 7px; background: none; text-align: left; font-size: 13px; font-weight: 600; }
-.search-menu button:hover { background: var(--green-soft); }
+.search-menu button, .search-menu a { width: 100%; padding: 8px 10px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 7px; background: none; text-align: left; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.search-menu button:hover, .search-menu a:hover { background: var(--green-soft); }
 .search-menu small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
 .mini-logo { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--green); background: var(--green-soft); font: 800 10px "Manrope", sans-serif; }
 .hero-inner { padding: 48px 0 64px; }
@@ -303,16 +303,31 @@ html.native .top-signin { height: 36px; padding: 0 13px; }
 html.native .bottom-nav {
   position: fixed; left: 14px; right: 14px; bottom: calc(var(--safe-bottom) + 10px); z-index: 1000; display: flex; gap: 2px;
   padding: 5px; border-radius: 30px; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  background: color-mix(in srgb, var(--paper) 58%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .28);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  -webkit-backdrop-filter: blur(34px) saturate(200%); backdrop-filter: blur(34px) saturate(200%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .28);
 }
 html.native .bottom-tab {
   flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   border-radius: 25px; color: var(--muted); font-size: 11px; font-weight: 600; text-decoration: none; transition: background .2s, color .2s;
 }
-html.native .bottom-tab.active { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
-html.native .bottom-tab:active { background: color-mix(in srgb, var(--green) 22%, transparent); }
+html.native .bottom-pill {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  z-index: 0;
+  border-radius: 25px;
+  background: color-mix(in srgb, var(--green) 17%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  pointer-events: none;
+  transition: transform .34s cubic-bezier(.22, .9, .3, 1), width .34s cubic-bezier(.22, .9, .3, 1), opacity .2s;
+}
+html.native .bottom-tab { position: relative; z-index: 1; }
+html.native .bottom-tab > svg { transition: transform .3s cubic-bezier(.22, .9, .3, 1); }
+html.native .bottom-tab.active { color: var(--green); background: none; }
+html.native .bottom-tab.active > svg { transform: translateY(-1px) scale(1.08); }
+html.native .bottom-tab:active { background: none; }
 html.native main { padding-bottom: calc(62px + 10px + var(--safe-bottom) + 12px); }
 html.native .map-card.expanded { top: calc(var(--safe-top) + 64px); }
 html.native .btn-primary, html.native .btn-ghost, html.native .btn-danger, html.native .map-open-btn { min-height: 46px; }
@@ -732,6 +747,9 @@ body {
   top: calc(100% + 10px);
   left: 0;
   right: 0;
+  max-height: min(52dvh, 380px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 8px;
   text-align: left;
   border: 1px solid var(--glass-line);
@@ -772,9 +790,92 @@ html.native { --nav-clearance: 78px; }
 @keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
 .filters-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .filters-overlay-card .primary-filters { padding: 14px 16px 0; }
-.filters-overlay-card .advanced-filters { padding: 14px 16px 18px; }
+.filters-overlay-card .advanced-filters {
+  padding: 14px 16px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.filters-overlay-card .range-field {
+  grid-column: 1 / -1;
+  padding: 2px 2px 0;
+  gap: 8px;
+}
+.filters-overlay-card .range-field input { display: block; width: 100%; margin: 0; }
+.filters-overlay-card .check-field { justify-content: flex-start; }
+.filters-overlay-card .filters-actions {
+  flex: none;
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--soft-line);
+}
+.filters-apply {
+  width: auto;
+  min-width: 210px;
+  height: 42px;
+  padding: 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--on-green);
+  background: var(--green);
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--green) 28%, transparent);
+}
+.filters-apply:hover { background: var(--green-dark); }
 .filters-overlay-card .chip { background: color-mix(in srgb, var(--paper) 62%, transparent); }
 .filters-overlay-card .chip.on { background: var(--green); }
+
+/* A swipe slides the old page out and the new one in from the other side. */
+@keyframes swipe-out-next { to { transform: translateX(-100%); } }
+@keyframes swipe-out-prev { to { transform: translateX(100%); } }
+@keyframes swipe-in-next { from { transform: translateX(100%); } }
+@keyframes swipe-in-prev { from { transform: translateX(-100%); } }
+/* Clipping keeps the sliding page from adding a horizontal scrollbar; clip
+   (unlike hidden) does not turn the shell into a scroll container, so the
+   sticky top bar keeps working. */
+.app-shell { overflow-x: clip; }
+.app-shell main.swipe-out-next { animation: swipe-out-next .18s ease-in forwards; }
+.app-shell main.swipe-out-prev { animation: swipe-out-prev .18s ease-in forwards; }
+.app-shell main.swipe-in-next { animation: swipe-in-next .3s cubic-bezier(.22, .61, .36, 1) both; }
+.app-shell main.swipe-in-prev { animation: swipe-in-prev .3s cubic-bezier(.22, .61, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell main.swipe-out-next,
+  .app-shell main.swipe-out-prev,
+  .app-shell main.swipe-in-next,
+  .app-shell main.swipe-in-prev { animation: none; }
+}
+
+/* Top bar: the map/filters/search pill folds away off the home tab. */
+.bar-slot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-width: 360px;
+  opacity: 1;
+  transition: max-width .3s cubic-bezier(.2, .8, .25, 1), opacity .16s ease, margin .3s ease;
+}
+.bar-slot-inner { display: flex; align-items: center; flex: none; }
+.bar-slot.is-out {
+  max-width: 0;
+  margin-left: -16px;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: max-width .3s cubic-bezier(.2, .8, .25, 1), opacity .16s ease, margin .3s ease, visibility 0s .3s;
+}
+.bar-slot-rail { max-width: 220px; }
+.bar-slot-rail.is-out { margin-left: 0; margin-right: -8px; }
+@media (prefers-reduced-motion: reduce) {
+  .bar-slot { transition: none; }
+}
 
 /* ---------- map window ---------- */
 .map-overlay {
@@ -800,18 +901,6 @@ html.native { --nav-clearance: 78px; }
 }
 .map-panel { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .map-panel .map-header { flex: none; }
-.map-close-btn {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--paper) 70%, transparent);
-}
-.map-close-btn:hover { color: var(--green); border-color: var(--green-line); }
 .map-canvas {
   position: relative;
   isolation: isolate;
@@ -892,7 +981,8 @@ html.native .bottom-nav {
 
 @media (max-width: 680px) {
   .top-bar-inner { gap: 10px; }
-  .top-brand > span:last-child { display: none; }
+  .top-brand { gap: 8px; font-size: 18px; }
+  .top-brand-mark { width: 23px; height: 26px; }
   .area-btn { height: 38px; padding: 0 11px; font-size: 12px; }
   .area-btn-label { max-width: 86px; }
   .top-chrome { padding: 3px; }
@@ -916,3 +1006,43 @@ html.native .bottom-nav {
   .content-wrap { max-width: none; padding-top: 20px; }
   .results-header { flex-wrap: wrap; gap: 12px; }
 }
+
+@media (max-width: 430px) {
+  .filters-overlay-card .advanced-filters { grid-template-columns: 1fr; }
+  .filters-apply { width: 100%; }
+}
+
+/* ---------- account hub ---------- */
+.account-page { max-width: 560px; }
+.account-card { border: 1px solid var(--line); border-radius: 22px; background: var(--paper); box-shadow: var(--shadow); }
+.account-id { display: flex; align-items: center; gap: 16px; padding: 18px; }
+.account-avatar {
+  width: 58px; height: 58px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; background: var(--green); color: var(--on-green);
+  font: 800 18px "Manrope", sans-serif; letter-spacing: .5px;
+}
+.account-id > div { min-width: 0; display: grid; gap: 4px; }
+.account-id strong { font-size: 17px; }
+.account-id span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.account-signin { margin-top: 14px; }
+.account-menu { margin: 16px 0; padding: 8px; display: grid; gap: 2px; }
+.account-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px;
+  border-radius: 16px; color: var(--ink); text-decoration: none;
+  transition: background .18s;
+}
+.account-row:hover { background: var(--subtle); }
+.account-row-icon {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+  border-radius: 12px; background: var(--green-soft); color: var(--green);
+}
+.account-row-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.account-row-copy strong { font-size: 14.5px; font-weight: 700; }
+.account-row-copy small { color: var(--muted); font-size: 12px; }
+.account-row > svg { flex: none; color: var(--faint); }
+.account-signout {
+  margin-top: 4px; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 14px;
+  color: var(--ink); background: var(--paper); font-size: 13px; font-weight: 600;
+}
+.account-signout:hover { background: var(--subtle); }

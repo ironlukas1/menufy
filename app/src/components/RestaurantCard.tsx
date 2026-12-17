@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
 import { dailyFor, formatPrice, type MenuItem, type Restaurant } from "@/data/restaurants";
@@ -11,6 +11,7 @@ export function useFavorite(slug: string) {
   const loc = useLocation();
   return {
     active: loggedIn && favorites.includes(slug),
+    loggedIn,
     toggle: () => {
       if (!loggedIn) nav(`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`);
       else toggleFavorite(slug);
@@ -19,15 +20,37 @@ export function useFavorite(slug: string) {
 }
 
 export function HeartButton({ slug }: { slug: string }) {
-  const { active, toggle } = useFavorite(slug);
+  const { active, loggedIn, toggle } = useFavorite(slug);
+  // The heart flips on touch-down, before the tap completes, so it never looks
+  // like the tap was missed. The stored favourite follows on click.
+  const [preview, setPreview] = useState<boolean | null>(null);
+  const previewTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    setPreview(null);
+    window.clearTimeout(previewTimer.current);
+  }, [active]);
+  const shown = preview ?? active;
   return (
     <button
-      className={`favorite ${active ? "selected" : ""}`}
-      onClick={toggle}
-      aria-pressed={active}
-      aria-label={active ? "Odstrániť z obľúbených" : "Pridať do obľúbených"}
+      type="button"
+      className={`favorite ${shown ? "selected" : ""}`}
+      onPointerDown={() => {
+        if (!loggedIn) return;
+        setPreview(!active);
+        // A press that turns into a scroll never clicks; undo the preview then.
+        window.clearTimeout(previewTimer.current);
+        previewTimer.current = window.setTimeout(() => setPreview(null), 700);
+      }}
+      onClick={(e) => {
+        // A card is wrapped in links; a heart tap only ever toggles.
+        e.preventDefault();
+        e.stopPropagation();
+        toggle();
+      }}
+      aria-pressed={shown}
+      aria-label={shown ? "Odstrániť z obľúbených" : "Pridať do obľúbených"}
     >
-      <Icon name="heart" size={20} filled={active} />
+      <Icon name="heart" size={20} filled={shown} />
     </button>
   );
 }

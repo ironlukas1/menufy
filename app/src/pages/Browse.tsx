@@ -182,9 +182,6 @@ export default function Browse() {
                 <strong>Filtrovať ponuku</strong>
                 <span>Prispôsobte si výsledky podľa vašich preferencií</span>
               </div>
-              <button onClick={() => setPanel(null)} aria-label="Zavrieť filtre">
-                <Icon name="close" size={18} />
-              </button>
             </div>
             <div className="filters-scroll">
               <div className="primary-filters">
@@ -300,10 +297,24 @@ export default function Browse() {
                   <span className="custom-check">{f.delivery && <Icon name="check" size={14} />}</span>
                   <Icon name="truck" size={19} /> Len s donáškou
                 </label>
-                <button className="reset-button" onClick={reset}>
-                  Zrušiť filtre
-                </button>
               </div>
+            </div>
+            <div className="filters-actions">
+              <button
+                className="filters-apply"
+                onClick={() => {
+                  setPanel(null);
+                  setTimeout(
+                    () => feedRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    50,
+                  );
+                }}
+              >
+                <Icon name="check" size={17} /> Použiť filtre ({results.length})
+              </button>
+              <button className="reset-button" onClick={reset}>
+                Zrušiť filtre
+              </button>
             </div>
           </div>
         </div>
@@ -349,7 +360,6 @@ export default function Browse() {
               selected={pinned}
               hovered={hovered}
               onPick={pick}
-              onClose={() => setPanel(null)}
             />
           </div>
         </div>

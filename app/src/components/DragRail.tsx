@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 
 type Lens = { left: number; top: number; width: number; height: number };
 
@@ -16,14 +16,18 @@ export default function DragRail({
   className,
   label,
   role = "group",
+  railRef,
   children,
 }: {
   className: string;
   label?: string;
   role?: "group" | "navigation" | "toolbar";
+  /** Optional handle to the rail element, for callers that need its geometry. */
+  railRef?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }) {
-  const rail = useRef<HTMLDivElement>(null);
+  const self = useRef<HTMLDivElement>(null);
+  const rail = railRef ?? self;
   const hot = useRef<HTMLElement | null>(null);
   const [lens, setLens] = useState<Lens | null>(null);
   const [pressed, setPressed] = useState(false);

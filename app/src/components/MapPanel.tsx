@@ -57,13 +57,11 @@ export default function MapPanel({
   selected,
   hovered,
   onPick,
-  onClose,
 }: {
   items: Restaurant[];
   selected: string | null;
   hovered: string | null;
   onPick: (slug: string) => void;
-  onClose: () => void;
 }) {
   const { dark, geo, userPosition, locationError, requestLocation } = useProto();
   const user = geo === "granted" ? userPosition : null;
@@ -77,9 +75,6 @@ export default function MapPanel({
           <span>Mapa reštaurácií</span>
           <small>{items.length} miest</small>
         </div>
-        <button className="map-close-btn" onClick={onClose} aria-label="Zavrieť mapu">
-          <Icon name="close" size={18} />
-        </button>
       </div>
       <div className={`map-canvas is-open ${dark ? "dark-tiles" : ""}`}>
         {google ? (
