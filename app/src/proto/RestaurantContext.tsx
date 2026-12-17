@@ -3,7 +3,8 @@ import { DAYS, restaurants as prototypeRestaurants, type Restaurant, type MenuIt
 import type { StoredMenu } from "@/data/owner";
 import { restaurantImageUrl, supabase } from "@/supabase";
 import { deliveryLinkUrl, safeImageUrl, websiteUrl, type DeliveryLink } from "@/data/restaurantSettings";
-import { mergeRestaurants } from "@/data/restaurantMerge";
+
+const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 
 type PublicRestaurantRow = {
   slug: string; name: string; initials: string; tagline: string; city: string; district: string; address: string;
@@ -61,7 +62,7 @@ function toRestaurant(row: PublicRestaurantRow): Restaurant {
     slug: row.slug, name: row.name, initials: row.initials || row.name.slice(0, 2).toUpperCase(), tagline: text(row.tagline),
     city: text(row.city), district: text(row.district), address: text(row.address), email: text(row.email), phone: text(row.phone),
     web: websiteUrl(row.web) ?? "", rating: boundedRating(row.rating), ratingCount: count(row.rating_count),
-    lat: finite(row.lat), lng: finite(row.lng), image: coverImage || safeImageUrl(prototypeRestaurants[0].image) || "",
+    lat: finite(row.lat), lng: finite(row.lng), image: coverImage,
     gallery: gallery.length ? gallery : coverImage ? [coverImage] : [], cuisines, hours,
     todayHours: "", delivery: {
       available: Boolean(row.delivery_available),
@@ -79,13 +80,14 @@ const Context = createContext<{ restaurants: Restaurant[]; loading: boolean; ref
 const FOCUS_REFRESH_COOLDOWN_MS = 60_000;
 
 export function RestaurantProvider({ children }: { children: ReactNode }) {
-  const [liveRestaurants, setLiveRestaurants] = useState<Restaurant[]>([]);
+  const [liveRestaurants, setLiveRestaurants] = useState<Restaurant[]>(configured ? [] : prototypeRestaurants);
   const [ratings, setRatings] = useState<CommunityRating[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(configured);
   const [revision, setRevision] = useState(0);
   const lastFetchRef = useRef(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
+    if (!configured) return;
     let live = true;
     lastFetchRef.current = Date.now();
     void (async () => {
@@ -101,11 +103,11 @@ export function RestaurantProvider({ children }: { children: ReactNode }) {
       try {
         const { data, error } = await supabase.from("restaurants")
           .select("*, restaurant_type_links(restaurant_types(name)), menus(id, kind, date, status, menu_items(name, description, weight, price_cents, allergens, tag, position))")
-          .eq("status", "active").eq("owner_submitted", true);
+          .eq("status", "active");
         if (error) throw error;
         if (live) setLiveRestaurants(asArray<unknown>(data).filter(isPublicRestaurantRow).map(toRestaurant));
-      } catch {
-        // Keep the prototype usable before the portal migration or during an outage.
+      } catch (error) {
+        console.error("[menufy] Could not load active restaurants", error);
       } finally { if (live) setLoading(false); }
     })();
     return () => { live = false; };
@@ -120,7 +122,7 @@ export function RestaurantProvider({ children }: { children: ReactNode }) {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
-  const value = useMemo(() => ({ restaurants: mergeRestaurants(prototypeRestaurants, liveRestaurants).map((restaurant) => {
+  const value = useMemo(() => ({ restaurants: liveRestaurants.map((restaurant) => {
     const rating = ratings.find((entry) => entry.slug === restaurant.slug);
     return { ...restaurant, rating: boundedRating(rating?.rating ?? restaurant.rating), ratingCount: count(rating?.rating_count ?? restaurant.ratingCount) };
   }), loading, refresh }), [liveRestaurants, ratings, loading, refresh]);
