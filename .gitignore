@@ -1,3 +1,5 @@
+/.tools/
+
 # Local environment files may contain credentials. Keep only examples in Git.
 **/.env
 **/.env.*

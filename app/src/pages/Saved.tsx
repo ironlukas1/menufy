@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import Icon from "@/components/Icon";
 import RestaurantCard from "@/components/RestaurantCard";
@@ -8,8 +9,12 @@ import { Localized, t } from "@/data/i18n";
 
 export default function Saved() {
   const { restaurants } = useRestaurants();
-  const { favorites, language } = useProto();
-  const list = restaurants.filter((r) => favorites.includes(r.slug));
+  const { favorites } = useProto();
+  // Snapshot of what was saved when the page opened, so un-hearting a card
+  // keeps it on screen and the heart can be tapped back on right away.
+  const [opened] = useState(favorites);
+  const list = restaurants.filter((r) => opened.includes(r.slug) || favorites.includes(r.slug));
+  const { language } = useProto();
 
   return (
     <Localized language={language}><div className="page">

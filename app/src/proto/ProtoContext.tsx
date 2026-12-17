@@ -51,6 +51,19 @@ const write = (k: string, v: string) => {
   }
 };
 
+const FAVORITES_KEY = "menufy-favorites";
+
+/** Favourites are kept on the device as well, so a heart stays filled even
+ * when a save request fails (offline, expired session) and survives a reload. */
+const readFavorites = (): string[] => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((slug): slug is string => typeof slug === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 export function ProtoProvider({ children }: { children: ReactNode }) {
   // Authentication state comes only from Supabase. A localStorage flag used to
   // make protected pages look authenticated to anyone who could edit storage.
@@ -181,27 +194,44 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
   };
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(readFavorites);
   const favoritesRef = useRef(favorites);
   useEffect(() => {
     favoritesRef.current = favorites;
   }, [favorites]);
 
   useEffect(() => {
-    if (!userId) return setFavorites([]);
+    if (!userId) return;
     let live = true;
+
+    const saveFavorites = async (slugs: string[]) => {
+      if (slugs.length === 0) return;
+      const { data } = await supabase.from("restaurants").select("id, slug").in("slug", slugs);
+      if (!data?.length) return;
+      // ignoreDuplicates keeps a second tap on the same heart from failing
+      await supabase
+        .from("favorites")
+        .upsert(
+          data.map((r) => ({ user_id: userId, restaurant_id: r.id })),
+          { onConflict: "user_id,restaurant_id", ignoreDuplicates: true },
+        );
+    };
+
     Promise.all([
       supabase.from("favorites").select("restaurants(slug)").eq("user_id", userId).order("created_at"),
       supabase.from("preferences").select("*").maybeSingle(),
     ]).then(([f, p]) => {
       if (!live) return;
       // many-to-one embed returns an object; the untyped client types it as an array
-      if (f.data) {
-        const slugs = f.data
-          .map((row) => (row.restaurants as unknown as { slug?: string } | null)?.slug)
-          .filter((slug): slug is string => typeof slug === "string" && slug.length > 0);
-        setFavorites([...new Set(slugs)]);
-      }
+      const stored = (f.data ?? [])
+        .map((r) => (r.restaurants as unknown as { slug: string } | null)?.slug)
+        .filter((slug): slug is string => typeof slug === "string");
+      const local = readFavorites();
+      const merged = Array.from(new Set([...stored, ...local]));
+      favoritesRef.current = merged;
+      setFavorites(merged);
+      write(FAVORITES_KEY, JSON.stringify(merged));
+      void saveFavorites(merged.filter((slug) => !stored.includes(slug)));
       if (p.data) {
         setThemeState(p.data.theme);
         setNotifyState({ daily: p.data.notify_daily, fav: p.data.notify_fav, promo: p.data.notify_promo });
@@ -217,20 +247,18 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
     const next = adding ? [...favoritesRef.current, slug] : favoritesRef.current.filter((x) => x !== slug);
     favoritesRef.current = next;
     setFavorites(next);
+    write(FAVORITES_KEY, JSON.stringify(next));
     if (!userId) return;
     void (async () => {
-      // `single()` throws when a slug is duplicated in the database; one row is enough.
       const { data: place, error: lookupError } = await supabase
         .from("restaurants").select("id").eq("slug", slug).limit(1).maybeSingle();
-      if (lookupError || !place) return; // keep the local change for prototype-only restaurants
+      if (lookupError || !place) return;
       if (adding) {
         const { error } = await supabase.from("favorites").insert({ user_id: userId, restaurant_id: place.id });
-        if (error?.code === "23505") return; // already stored – the local state is correct
+        if (error?.code === "23505") return;
       } else {
         await supabase.from("favorites").delete().eq("user_id", userId).eq("restaurant_id", place.id);
       }
-      // Never roll back the optimistic state here – that made the heart snap back and
-      // removals look like they did nothing until a refresh.
     })();
   };
   const [systemDark, setSystemDark] = useState(
