@@ -2,42 +2,28 @@ import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, t
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
 import DragRail from "./DragRail";
-import Portal from "./Portal";
-import SearchBox from "./SearchBox";
 import { useProto } from "@/proto/ProtoContext";
 import { useUi } from "@/proto/UiContext";
 import { isNative } from "@/native";
+import { t } from "@/data/i18n";
 
 const links = [
-  { to: "/", label: "Domov", icon: "home", end: true },
-  { to: "/saved", label: "Uložené", icon: "heart", end: false },
-  { to: "/notifications", label: "Upozornenia", icon: "bell", end: false },
-  { to: "/account", label: "Účet", icon: "user", end: false },
+  { to: "/", label: "Domov", icon: "search", auth: false, end: true },
+  { to: "/saved", label: "Uložené", icon: "heart", auth: true, end: false },
+  { to: "/notifications", label: "Upozornenia", icon: "bell", auth: true, end: false },
+  { to: "/owners", label: "Vlastníš reštauráciu?", icon: "store", auth: false, end: false },
+  { to: "/settings", label: "Nastavenia", icon: "settings", auth: false, end: false },
 ] as const;
 
-/** Tab order for horizontal swipes in the native shell. */
-const TAB_ORDER = links.map((l) => l.to);
+const TAB_ORDER = links.map((link) => link.to);
 
-/**
- * The tab a path belongs to. Pages that are not tabs themselves (a restaurant
- * detail, sign-in, legal pages) count as part of Domov, so a swipe still works
- * on them instead of doing nothing.
- */
 function tabIndexFor(pathname: string) {
-  // Settings, legal pages and a restaurant detail are not tabs of their own:
-  // settings belongs to Účet, everything else counts as part of Domov.
-  const path = pathname === "/settings" || pathname.startsWith("/settings/") ? "/account" : pathname;
   const index = TAB_ORDER.findIndex((to) =>
-    to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`),
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`),
   );
   return index === -1 ? 0 : index;
 }
 
-/**
- * Swiping left/right on the native app moves to the next/previous tab. Swipes
- * that start on an interactive control or a horizontally scrollable list are
- * left alone, and vertical scrolling never switches the tab.
- */
 function useSwipeTabs(swipeTo: (to: string, forward: boolean) => void) {
   const { panel } = useUi();
   const { pathname } = useLocation();
@@ -45,38 +31,31 @@ function useSwipeTabs(swipeTo: (to: string, forward: boolean) => void) {
   useEffect(() => {
     if (!isNative || panel) return;
     const blocked =
-      "input, textarea, select, [data-rail-item], .drag-rail, .field-list, .choice-list, .search-menu, .filters-overlay, .map-overlay, .lightbox, [role='slider']";
-    // Touch events, not pointer events: the browser cancels a pointer as soon
-    // as it starts scrolling, while touchend still arrives and the gesture can
-    // be judged on where the finger ended up.
+      "input, textarea, select, [data-rail-item], .drag-rail, .field-list, .choice-list, .search-menu, .filters-overlay, .map-overlay, .filters-wrap, .map-card, .drawer, .lightbox, [role='slider']";
     let start: { x: number; y: number } | null = null;
 
-    const onStart = (e: TouchEvent) => {
+    const onStart = (event: TouchEvent) => {
       start = null;
-      if (e.touches.length !== 1) return;
-      if ((e.target as HTMLElement | null)?.closest(blocked)) return;
-      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      if (event.touches.length !== 1) return;
+      if ((event.target as HTMLElement | null)?.closest(blocked)) return;
+      start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
     };
 
-    const onEnd = (e: TouchEvent) => {
+    const onEnd = (event: TouchEvent) => {
       const from = start;
       start = null;
-      const touch = e.changedTouches[0];
+      const touch = event.changedTouches[0];
       if (!from || !touch) return;
       const dx = touch.clientX - from.x;
       const dy = touch.clientY - from.y;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       const isTab = TAB_ORDER.includes(pathname as (typeof TAB_ORDER)[number]);
       let next = tabIndexFor(pathname) + (dx < 0 ? 1 : -1);
-      // On a page that is not a tab (sign-in, a restaurant detail) a right
-      // swipe has nowhere before Domov; take it home rather than ignoring it.
       if (next < 0 && !isTab) next = 0;
       if (next < 0 || next >= TAB_ORDER.length) return;
-      // A swipe can still be followed by a click on whatever was under the
-      // finger (a restaurant card, say), which would undo the tab change.
-      const swallow = (ev: MouseEvent) => {
-        ev.stopPropagation();
-        ev.preventDefault();
+      const swallow = (event: MouseEvent) => {
+        event.stopPropagation();
+        event.preventDefault();
       };
       document.addEventListener("click", swallow, true);
       setTimeout(() => document.removeEventListener("click", swallow, true), 400);
@@ -98,161 +77,137 @@ function useSwipeTabs(swipeTo: (to: string, forward: boolean) => void) {
   }, [swipeTo, pathname, panel]);
 }
 
-function Brand() {
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const loc = useLocation();
+  const { language } = useProto();
   const toTop = () => {
     if (loc.pathname === "/") window.scrollTo({ top: 0, behavior: "smooth" });
+    onNavigate?.();
   };
   return (
-    <Link to="/" className="top-brand" aria-label="menufy – domov" onClick={toTop}>
+    <Link to="/" className="top-brand" aria-label={t("menufy – domov", language)} onClick={toTop}>
       <span className="top-brand-mark" />
       <span>menufy</span>
     </Link>
   );
 }
 
-const CHROME = [
-  { key: "map", label: "Mapa", close: "Zavrieť mapu", icon: "map" },
-  { key: "filters", label: "Filtre", close: "Zavrieť filtre", icon: "filter" },
-  { key: "search", label: "Hľadať", close: "Zavrieť hľadanie", icon: "search" },
-] as const;
-
 function TopBar() {
-  const { loggedIn, email } = useProto();
-  const { panel, togglePanel, setPanel, activeFilters, query, setQuery } = useUi();
+  const { loggedIn, email, language } = useProto();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
-  const isHome = loc.pathname === "/";
+  const navRef = useRef<HTMLElement>(null);
+  const measured = useRef(false);
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, visible: false, ready: false });
 
-  // The open window lives in the URL, so a route change already closes it.
   useEffect(() => {
     setOpen(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loc.pathname]);
 
-  // Escape closes the search window (filters and map handle their own).
   useEffect(() => {
-    if (panel !== "search") return;
-    const on = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [panel, setPanel]);
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
-  const submitSearch = () => {
-    setPanel(null);
-    setTimeout(
-      () => document.querySelector(".results-column")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      50,
-    );
-  };
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    let cancelled = false;
+    const update = () => {
+      const active = nav.querySelector<HTMLElement>(".top-link.active");
+      const ready = measured.current;
+      measured.current = true;
+      if (cancelled) return;
+      if (active) setIndicator({ left: active.offsetLeft, width: active.offsetWidth, visible: true, ready });
+      else setIndicator((current) => ({ ...current, visible: false, ready }));
+    };
+    update();
+    document.fonts?.ready.then(update);
+    window.addEventListener("resize", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(nav);
+    const active = nav.querySelector<HTMLElement>(".top-link.active");
+    if (active) observer?.observe(active);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, [loc.pathname, loc.search, language]);
 
   return (
     <>
       <header className="top-bar">
         <div className="top-bar-inner">
           <Brand />
-          <nav className="top-nav" aria-label="Hlavná navigácia">
-            {links.map((l, i) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                end={l.end}
-                className={`top-link${tabIndexFor(loc.pathname) === i ? " active" : ""}`}
-              >
-                {l.label}
+          <nav className="top-nav" aria-label={t("Hlavná navigácia", language)} ref={navRef}>
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className="top-link">
+                {t(link.label, language)}
               </NavLink>
             ))}
+            <span
+              className={`top-nav-indicator ${indicator.visible ? "visible" : ""} ${indicator.ready ? "ready" : ""}`}
+              style={{ left: indicator.left, width: indicator.width }}
+              aria-hidden="true"
+            />
           </nav>
           <div className="top-actions">
-            <div className={`bar-slot bar-slot-rail${isHome ? "" : " is-out"}`} aria-hidden={!isHome}>
-              <div className="bar-slot-inner">
-              <DragRail className="top-chrome" label="Hľadať, filtre a mapa" role="toolbar">
-                {CHROME.map(({ key, label, close, icon }) => {
-                  const active = panel === key;
-                  return (
-                    <button
-                      key={key}
-                      data-rail-item=""
-                      className={`chrome-btn${active ? " active" : ""}`}
-                      onClick={() => togglePanel(key)}
-                      aria-label={active ? close : label}
-                      aria-pressed={active}
-                      aria-expanded={active}
-                    >
-                      <Icon name={active ? "close" : icon} size={active ? 22 : 20} />
-                      {key === "filters" && activeFilters > 0 && !active && (
-                        <span className="filter-count">{activeFilters}</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </DragRail>
-              </div>
-            </div>
             {loggedIn ? (
-              <Link to="/account" className="top-avatar" aria-label="Môj účet">
+              <Link to="/settings" className="top-avatar" aria-label={t("Môj účet", language)}>
                 <Icon name="user" size={18} />
               </Link>
             ) : (
               <Link to="/login" className="top-signin">
-                <Icon name="user" size={17} /> Prihlásiť sa
+                <Icon name="user" size={17} /> {t("Prihlásiť sa", language)}
               </Link>
             )}
             <button
               className="top-burger"
               onClick={() => setOpen(true)}
-              aria-label="Otvoriť menu"
+              aria-label={t("Otvoriť menu", language)}
               aria-expanded={open}
             >
               <Icon name="menu" size={22} />
             </button>
           </div>
         </div>
-
-        {open && (
-          <Portal>
-            <div className="drawer-backdrop" onClick={() => setOpen(false)}>
-              <aside className="drawer" onClick={(e) => e.stopPropagation()} aria-label="Menu">
-                <div className="drawer-head">
-                  <Brand />
-                  <button onClick={() => setOpen(false)} aria-label="Zavrieť menu">
-                    <Icon name="close" size={20} />
-                  </button>
-                </div>
-                {links.map((l) => (
-                  <NavLink key={l.to} to={l.to} end={l.end} className="drawer-link">
-                    <Icon name={l.icon} size={19} /> {l.label}
-                  </NavLink>
-                ))}
-                <div className="drawer-foot">
-                  {loggedIn ? (
-                    <span className="drawer-user">{email}</span>
-                  ) : (
-                    <Link to="/login" className="btn-primary">
-                      Prihlásiť sa
-                    </Link>
-                  )}
-                </div>
-              </aside>
-            </div>
-          </Portal>
-        )}
       </header>
 
-      {isHome && panel === "search" && (
-        <Portal>
-          <div className="search-overlay" onClick={() => setPanel(null)}>
-            <div
-              className="search-overlay-panel"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Hľadať"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <SearchBox applied={query} onApply={setQuery} onSubmit={submitSearch} />
+      {open && (
+        <div className="drawer-backdrop" onClick={() => setOpen(false)}>
+          <aside className="drawer" role="dialog" aria-modal="true" aria-label={t("Menu", language)} onClick={(event) => event.stopPropagation()}>
+            <div className="drawer-head">
+              <Brand onNavigate={() => setOpen(false)} />
+              <button onClick={() => setOpen(false)} aria-label={t("Zavrieť menu", language)}>
+                <Icon name="close" size={20} />
+              </button>
             </div>
-          </div>
-        </Portal>
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className="drawer-link" onClick={() => setOpen(false)}>
+                <Icon name={link.icon} size={19} /> {t(link.label, language)}
+              </NavLink>
+            ))}
+            <div className="drawer-foot">
+              {loggedIn ? (
+                <span className="drawer-user">{email}</span>
+              ) : (
+                <Link to="/login" className="btn-primary" onClick={() => setOpen(false)}>
+                  {t("Prihlásiť sa", language)}
+                </Link>
+              )}
+            </div>
+          </aside>
+        </div>
       )}
     </>
   );
@@ -260,20 +215,19 @@ function TopBar() {
 
 function BottomNav() {
   const { pathname } = useLocation();
+  const { language } = useProto();
   const rail = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
   const index = tabIndexFor(pathname);
 
-  // The active pill is one element that slides between tabs, so switching
-  // looks like a movement instead of a jump between two highlights.
   useLayoutEffect(() => {
     const measure = () => {
-      const el = rail.current;
-      if (!el) return;
+      const element = rail.current;
+      if (!element) return;
       const pad = 5;
       const gap = 2;
-      const w = (el.clientWidth - pad * 2 - gap * (links.length - 1)) / links.length;
-      setPill({ x: pad + index * (w + gap), w });
+      const width = (element.clientWidth - pad * 2 - gap * (links.length - 1)) / links.length;
+      setPill({ x: pad + index * (width + gap), w: width });
     };
     measure();
     window.addEventListener("resize", measure);
@@ -281,81 +235,77 @@ function BottomNav() {
   }, [index]);
 
   return (
-    <DragRail className="bottom-nav" label="Hlavná navigácia" role="navigation" railRef={rail}>
+    <DragRail className="bottom-nav" label={t("Hlavná navigácia", language)} role="navigation" railRef={rail}>
       <span
         className="bottom-pill"
         style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { opacity: 0 }}
         aria-hidden="true"
       />
-      {links.map((l, i) => (
-        <Link key={l.to} to={l.to} className={`bottom-tab${index === i ? " active" : ""}`} data-rail-item="">
-          <Icon name={l.icon} size={22} filled={index === i && l.icon === "heart"} />
-          <span>{l.label}</span>
-        </Link>
+      {links.map((link, i) => (
+        <NavLink
+          key={link.to}
+          to={link.to}
+          end={link.end}
+          className={`bottom-tab${index === i ? " active" : ""}`}
+          data-rail-item=""
+        >
+          <Icon name={link.icon} size={22} filled={index === i && link.icon === "heart"} />
+          <span>{t(link.to === "/owners" ? "Môj podnik" : link.label, language)}</span>
+        </NavLink>
       ))}
     </DragRail>
   );
 }
 
 export function Footer() {
+  const { language } = useProto();
   return (
     <footer>
       <Link to="/" className="top-brand footer-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
         <span className="top-brand-mark" />
         <span>menufy</span>
       </Link>
-      <p>Každý deň dobrá voľba.</p>
-      <div className="footer-links" role="navigation" aria-label="Právne informácie">
-        <Link to="/owners">Vlastníš reštauráciu?</Link>
-        <Link to="/terms">Podmienky používania</Link>
-        <Link to="/privacy">Ochrana osobných údajov</Link>
+      <p>{t("Každý deň dobrá voľba.", language)}</p>
+      <div className="footer-links" role="navigation" aria-label={t("Právne informácie", language)}>
+        <Link to="/owners">{t("Vlastníš reštauráciu?", language)}</Link>
+        <Link to="/terms">{t("Podmienky používania", language)}</Link>
+        <Link to="/privacy">{t("Ochrana osobných údajov", language)}</Link>
       </div>
       <span>© 2026 menufy</span>
     </footer>
   );
 }
 
-class RouteBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
+const errorId = () => {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID().slice(0, 8);
+  } catch {
+    /* fall through to a random identifier */
   }
-  componentDidCatch(e: unknown) {
-    console.error(e);
+  return Math.random().toString(36).slice(2, 10);
+};
+
+class RouteBoundary extends Component<{ children: ReactNode; language: "sk" | "en" }, { error: Error | null; id: string }> {
+  state = { error: null as Error | null, id: "" };
+  static getDerivedStateFromError(error: Error) {
+    return { error, id: errorId() };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(`[menufy] Chyba stránky (${this.state.id})`, error);
   }
   render() {
-    const { error } = this.state;
+    const { error, id } = this.state;
     if (!error) return this.props.children;
     return (
       <div style={{ padding: 32 }}>
-        <p>Niečo sa pokazilo.</p>
-        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{error.stack || error.message}</pre>
-        <button onClick={() => location.reload()}>Obnoviť stránku</button>
+        <p>{t("Niečo sa pokazilo. Skúste stránku obnoviť.", this.props.language)}</p>
+        <p className="muted">{t("Kód chyby:", this.props.language)} {id}</p>
+        <button onClick={() => location.reload()}>{t("Obnoviť stránku", this.props.language)}</button>
       </div>
     );
   }
 }
 
-/** Locks the page behind an open chrome window (search / filters / map). */
-function ScrollLock() {
-  const { panel } = useUi();
-  const open = panel !== null;
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.documentElement.style.overflow;
-    // Only the root element is locked so the sticky bar keeps working.
-    document.documentElement.style.overflow = "hidden";
-    return () => {
-      document.documentElement.style.overflow = previous;
-    };
-  }, [open]);
-  return null;
-}
-
-/**
- * A swipe slides the old page out and the new one in from the side the finger
- * moved towards, so moving between tabs reads as one movement.
- */
 function useSwipeTransition() {
   const nav = useNavigate();
   const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
@@ -364,7 +314,7 @@ function useSwipeTransition() {
 
   useEffect(
     () => () => {
-      timers.current.forEach((t) => window.clearTimeout(t));
+      timers.current.forEach((timer) => window.clearTimeout(timer));
     },
     [],
   );
@@ -375,7 +325,7 @@ function useSwipeTransition() {
         nav(to);
         return;
       }
-      timers.current.forEach((t) => window.clearTimeout(t));
+      timers.current.forEach((timer) => window.clearTimeout(timer));
       setDir(forward ? "next" : "prev");
       setPhase("out");
       timers.current = [
@@ -394,6 +344,7 @@ function useSwipeTransition() {
 
 export default function Layout() {
   const loc = useLocation();
+  const { language } = useProto();
   const { phase, dir, swipeTo } = useSwipeTransition();
   useSwipeTabs(swipeTo);
   useEffect(() => {
@@ -401,10 +352,9 @@ export default function Layout() {
   }, [loc.pathname]);
   return (
     <div className="app-shell">
-      <ScrollLock />
       <TopBar />
       <main className={phase === "idle" ? undefined : `swipe-${phase}-${dir}`}>
-        <RouteBoundary key={loc.pathname}>
+        <RouteBoundary key={loc.pathname} language={language}>
           <Outlet />
         </RouteBoundary>
       </main>

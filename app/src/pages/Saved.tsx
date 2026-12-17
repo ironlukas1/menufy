@@ -5,6 +5,7 @@ import RestaurantCard from "@/components/RestaurantCard";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { USER_POS, distanceKm } from "@/lib";
 import { useProto } from "@/proto/ProtoContext";
+import { Localized, t } from "@/data/i18n";
 
 export default function Saved() {
   const { restaurants } = useRestaurants();
@@ -13,31 +14,32 @@ export default function Saved() {
   // keeps it on screen and the heart can be tapped back on right away.
   const [opened] = useState(favorites);
   const list = restaurants.filter((r) => opened.includes(r.slug) || favorites.includes(r.slug));
+  const { language } = useProto();
 
   return (
-    <div className="page">
+    <Localized language={language}><div className="page">
       <div className="page-head">
-        <p className="section-kicker">Obľúbené</p>
-        <h2>Uložené reštaurácie</h2>
-        <p className="muted">{favorites.length} uložených</p>
+        <p className="section-kicker">{t("Obľúbené", language)}</p>
+        <h2>{t("Uložené reštaurácie", language)}</h2>
+        <p className="muted">{list.length} {t("uložených", language)}</p>
       </div>
       <div className="restaurant-list">
         {list.map((r) => (
-          <RestaurantCard key={r.slug} r={r} day={0} excluded={[]} maxPrice={99} query="" distance={distanceKm(USER_POS, r)} />
+          <RestaurantCard key={r.slug} r={r} day={0} excluded={[]} maxPrice={Infinity} query="" distance={distanceKm(USER_POS, r)} />
         ))}
         {list.length === 0 && (
           <div className="empty-state">
             <span>
               <Icon name="heart" size={26} />
             </span>
-            <h3>Zatiaľ nemáte žiadne obľúbené</h3>
-            <p>Kliknite na srdce pri reštaurácii a nájdete ju tu.</p>
+            <h3>{t("Zatiaľ nemáte žiadne obľúbené", language)}</h3>
+            <p>{t("Kliknite na srdce pri reštaurácii a nájdete ju tu.", language)}</p>
             <Link className="btn-primary" to="/">
-              Prezrieť menu
+              {t("Prezrieť menu", language)}
             </Link>
           </div>
         )}
       </div>
-    </div>
+    </div></Localized>
   );
 }

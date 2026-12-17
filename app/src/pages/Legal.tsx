@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import Icon from "@/components/Icon";
+import { Localized } from "@/data/i18n";
+import { useProto } from "@/proto/ProtoContext";
 
 type Section = { id: string; title: string; body: ReactNode };
 
-const UPDATED = "15. 10. 2026";
+const UPDATED = "19. 11. 2026";
 
 function LegalPage({ title, intro, sections, other }: { title: string; intro: string; sections: Section[]; other: { to: string; label: string } }) {
+  const { language } = useProto();
   const nav = useNavigate();
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <div className="page narrow legal-page">
+    <Localized language={language}><div className="page narrow legal-page">
       <button className="back-link" onClick={() => (history.length > 1 ? nav(-1) : nav("/settings"))}>
         <Icon name="back" size={17} /> Späť
       </button>
@@ -48,7 +51,7 @@ function LegalPage({ title, intro, sections, other }: { title: string; intro: st
       <p className="legal-other">
         Pozrite si aj <Link to={other.to}>{other.label}</Link>.
       </p>
-    </div>
+    </div></Localized>
   );
 }
 
@@ -59,6 +62,7 @@ const contact = (
 );
 
 export function Terms() {
+  const { language } = useProto();
   return (
     <LegalPage
       title="Podmienky používania"
@@ -143,6 +147,7 @@ export function Terms() {
             </p>
           ),
         },
+        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a>{language === "en" ? " and " : " a "}<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
         { id: "kontakt", title: "Kontakt", body: contact },
       ]}
     />
@@ -150,6 +155,7 @@ export function Terms() {
 }
 
 export function Privacy() {
+  const { language } = useProto();
   return (
     <LegalPage
       title="Ochrana osobných údajov"
@@ -233,6 +239,7 @@ export function Privacy() {
             </>
           ),
         },
+        { id: "google-maps", title: "Google Maps", body: <p>Hodnotenia označené Google Maps pochádzajú od spoločnosti Google a zobrazujú sa oddelene od recenzií členov menufy. Pri používaní tohto obsahu platia aj <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">ďalšie podmienky Google Maps</a>{language === "en" ? " and " : " a "}<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">pravidlá ochrany súkromia spoločnosti Google</a>. Google hodnotenia sa načítavajú pri otvorení profilu reštaurácie a neukladáme ich do databázy menufy.</p> },
         { id: "kontakt", title: "Kontakt", body: contact },
       ]}
     />

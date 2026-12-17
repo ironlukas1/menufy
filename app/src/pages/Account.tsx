@@ -24,7 +24,7 @@ function Row({ to, icon, title, desc }: { to: string; icon: IconName; title: str
 }
 
 export default function Account() {
-  const { loggedIn, displayName, email, setLoggedIn } = useProto();
+  const { loggedIn, displayName, email, signOut } = useProto();
   const nav = useNavigate();
   const name = loggedIn ? displayName : "Neprihlásený";
   const initials = loggedIn ? initialsOf(displayName) : "?";
@@ -63,7 +63,7 @@ export default function Account() {
         <button
           className="account-signout"
           onClick={() => {
-            setLoggedIn(false);
+            signOut();
             nav("/");
           }}
         >

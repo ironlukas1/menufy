@@ -12,3 +12,10 @@ if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISH
 }
 
 export const supabase = createClient(url, key)
+
+export function restaurantImageUrl(image: string): string {
+  const prefix = "restaurant-images/";
+  return image.startsWith(prefix)
+    ? supabase.storage.from("restaurant-images").getPublicUrl(image.slice(prefix.length)).data.publicUrl
+    : image;
+}

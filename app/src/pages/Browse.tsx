@@ -1,42 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router";
+import CityPicker from "@/components/CityPicker";
 import Icon from "@/components/Icon";
 import SelectField from "@/components/SelectField";
 import MapPanel from "@/components/MapPanel";
-import { ALLERGENS, CUISINES, LOCATIONS } from "@/data/allergens";
+import { ALLERGEN_GROUPS, CUISINES, LOCATIONS } from "@/data/allergens";
 import { DAYS, dailyFor, type Restaurant } from "@/data/restaurants";
-import { CITY_CENTER, distanceKm, nextAt, openStatus } from "@/lib";
+import { CITY_CENTER, distanceKm, normalizeSearch } from "@/lib";
+import { initialFilters as initial, loadFilters, saveFilters, MAX_PRICE, type Filters } from "@/data/filtersStorage";
+import { matchesFilters } from "@/data/restaurantFilters";
 import { useRestaurants } from "@/proto/RestaurantContext";
 import { useProto } from "@/proto/ProtoContext";
-import { useUi } from "@/proto/UiContext";
+import { Localized, t } from "@/data/i18n";
 
-export type Filters = {
-  day: number;
-  city: string;
-  district: string;
-  cuisines: string[];
-  excluded: string[];
-  maxPrice: number;
-  delivery: boolean;
-  minRating: number;
-  openAt: string;
-  sort: "rating" | "price" | "distance" | "favorites";
-};
+export type { Filters };
+export { MAX_PRICE };
 
-export const MAX_PRICE = 15;
-
-const initial: Filters = {
-  day: 0,
-  city: "Bratislava",
-  district: "Všetky časti",
-  cuisines: [],
-  excluded: [],
-  maxPrice: MAX_PRICE,
-  delivery: false,
-  minRating: 0,
-  openAt: "",
-  sort: "rating",
-};
+const EMPTY_FAVORITES: string[] = [];
 
 export type BrowseCtx = {
   f: Filters;
@@ -51,75 +31,176 @@ export type BrowseCtx = {
   setHovered: (s: string | null) => void;
 };
 
+function Search({
+  query,
+  setQuery,
+  onSubmit,
+  onOpen,
+}: {
+  query: string;
+  setQuery: (q: string, apply?: boolean) => void;
+  onSubmit: () => void;
+  onOpen: (slug: string) => void;
+}) {
+  const { restaurants } = useRestaurants();
+  const { language } = useProto();
+  const [focus, setFocus] = useState(false);
+  const q = normalizeSearch(query.trim());
+  const places = q ? restaurants.filter((r) => normalizeSearch(r.name).includes(q)).slice(0, 4) : [];
+  const dishes = useMemo(() => {
+    if (!q) return [];
+    const seen = new Map<string, { name: string; place: string }>();
+    restaurants.forEach((r) =>
+      [...r.daily.flat(), ...r.standard].forEach((it) => {
+        if (normalizeSearch(it.name).includes(q) && !seen.has(it.name)) seen.set(it.name, { name: it.name, place: r.name });
+      }),
+    );
+    return [...seen.values()].slice(0, 5);
+  }, [q, restaurants]);
+  const show = focus && q && (places.length > 0 || dishes.length > 0);
+
+  return (
+    <form
+      className="search-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setFocus(false);
+        onSubmit();
+      }}
+    >
+      <Icon name="search" size={22} />
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setTimeout(() => setFocus(false), 120)}
+        placeholder={t("Hľadať jedlo (napr. sviečková) alebo reštauráciu…", language)}
+        aria-label={t("Hľadať jedlo alebo reštauráciu", language)}
+        role="combobox"
+        aria-expanded={!!show}
+      />
+      {query && (
+        <button type="button" className="clear-search" onClick={() => setQuery("", true)} aria-label="Vymazať vyhľadávanie">
+          <Icon name="close" size={17} />
+        </button>
+      )}
+        <button type="submit" className="search-action">{t("Hľadať", language)}</button>
+      {show && (
+        <div className="search-menu" role="listbox">
+          {places.length > 0 && (
+            <>
+              <span className="search-group">{t("Reštaurácie", language)}</span>
+              {places.map((r) => (
+                <button key={r.slug} onMouseDown={() => onOpen(r.slug)} role="option">
+                  <span>
+                    {r.name}
+                    <small>{r.address}</small>
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
+          {dishes.length > 0 && (
+            <>
+              <span className="search-group">{t("Jedlá", language)}</span>
+              {dishes.map((d) => (
+                <button key={d.name} onMouseDown={() => setQuery(d.name, true)} role="option">
+                  <span className="mini-logo dish">
+                    <Icon name="search" size={14} />
+                  </span>
+                  <span>
+                    {d.name}
+                    <small>{t("napr.", language)} {d.place}</small>
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
 export default function Browse() {
   const { restaurants } = useRestaurants();
   const { slug } = useParams();
   const nav = useNavigate();
   const loc = useLocation();
-  const { geo, favorites, userPosition, requestLocation, loggedIn } = useProto();
-  const { panel, setPanel, query, setQuery, setActiveFilters, city, setCity } = useUi();
-  const [f, setF] = useState<Filters>({ ...initial, city });
+  const { geo, favorites, userPosition, locationRestored, markLocationApplied, requestLocation, loggedIn, language } = useProto();
+  const [f, setF] = useState<Filters>(loadFilters);
+  const [pending, setPending] = useState<Filters | null>(null);
+  const [draft, setDraft] = useState("");
+  const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [pinned, setPinned] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [bannerOff, setBannerOff] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const isIndex = loc.pathname === "/";
 
-  const set = (p: Partial<Filters>) => setF((c) => ({ ...c, ...p }));
+  const set = (p: Partial<Filters>) => {
+    setF((c) => ({ ...c, ...p }));
+    setPending((c) => (c ? { ...c, ...p } : null));
+  };
+  const panel = pending ?? f;
+  const setPanel = (p: Partial<Filters>) => setPending((c) => ({ ...(c ?? f), ...p }));
+  const openFilters = () => {
+    setPending(f);
+    setFiltersOpen(true);
+  };
+  const closeFilters = () => {
+    setFiltersOpen(false);
+    setPending(null);
+  };
+  const applyFilters = () => {
+    if (pending) setF(pending);
+    closeFilters();
+  };
+  const resetPanel = () => {
+    setPending({ ...initial, city: panel.city });
+    setPinned(null);
+  };
+  const toggleFilters = () => (filtersOpen ? closeFilters() : openFilters());
+  useEffect(() => {
+    if (!filtersOpen) setCityOpen(false);
+  }, [filtersOpen]);
   const origin = geo === "granted" && userPosition ? userPosition : CITY_CENTER;
 
-  // The area picker in the top bar owns the city; filters mirror it so Feed and
-  // the results keep reading a single Filters object.
   useEffect(() => {
-    setF((c) => (c.city === city ? c : { ...c, city, district: "Všetky časti" }));
-  }, [city]);
-
-  // "Len obľúbené" only makes sense signed in; fall back instead of showing an
-  // empty list without explanation.
-  useEffect(() => {
-    if (!loggedIn && f.sort === "favorites") set({ sort: "rating" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loggedIn, f.sort]);
+    saveFilters(f);
+  }, [f]);
 
   useEffect(() => {
     if (geo === "unknown") requestLocation();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [geo, requestLocation]);
 
-  // A fresh position jumps to the nearest city once. Deliberately not re-run on
-  // `restaurants` changes: the list refreshes on focus and re-applying would
-  // clobber the area the user picked.
-  const appliedPosition = useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
-    if (!userPosition || !restaurants.length || appliedPosition.current === userPosition) return;
-    appliedPosition.current = userPosition;
-    const near = restaurants.reduce((a, b) => (distanceKm(userPosition, a) <= distanceKm(userPosition, b) ? a : b));
-    setCity(near.city);
+    if (!loggedIn && f.sort === "favorites") set({ sort: "rating" });
+  }, [loggedIn, f.sort]);
+
+  useEffect(() => {
+    // A restored position must not overwrite filters the user saved earlier,
+    // and a fresh position must only be applied once (not on background
+    // restaurant refreshes or after navigating away and back).
+    if (!userPosition || locationRestored || !restaurants.length) return;
+    markLocationApplied();
+    const supported = restaurants.filter((r) => Object.prototype.hasOwnProperty.call(LOCATIONS, r.city));
+    if (!supported.length) {
+      set({ sort: "distance" });
+      return;
+    }
+    const near = supported.reduce((a, b) => (distanceKm(userPosition, a) <= distanceKm(userPosition, b) ? a : b));
     set({ city: near.city, district: "Všetky časti", sort: "distance" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userPosition, restaurants]);
+  }, [userPosition, locationRestored, restaurants, markLocationApplied]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("sk");
     return restaurants
-      .filter((r) => r.city === city)
-      .filter((r) => f.district === "Všetky časti" || r.district === f.district)
-      .filter((r) => !f.cuisines.length || r.cuisines.some((c) => f.cuisines.includes(c)))
-      .filter((r) => !f.delivery || r.delivery.available)
-      .filter((r) => !f.openAt || openStatus(r, nextAt(f.openAt)).open)
+      .filter((r) => matchesFilters(r, f, query, favorites))
       .filter((r) => Math.round(r.rating) >= f.minRating)
       .filter((r) => !pinned || r.slug === pinned)
-      .filter((r) => f.sort !== "favorites" || favorites.includes(r.slug))
-      .filter((r) => {
-        const dayMenu = dailyFor(r, f.day);
-        const items = (r.live && !dayMenu.length ? r.standard : dayMenu).filter(
-          (it) => it.price <= f.maxPrice && !it.allergens.some((a) => f.excluded.includes(String(a))),
-        );
-        const publishesMenu = r.daily.some((d) => d.length) || r.standard.length > 0;
-        if (!items.length && publishesMenu) return false;
-        if (!q) return true;
-        return r.name.toLocaleLowerCase("sk").includes(q) || items.some((it) => it.name.toLocaleLowerCase("sk").includes(q));
-      })
       .map((r) => ({ r, distance: distanceKm(origin, r) }))
       .sort((a, b) => {
         if (f.sort === "distance") return a.distance - b.distance;
@@ -132,34 +213,44 @@ export default function Browse() {
         }
         return b.r.rating - a.r.rating;
       });
-  }, [city, f, query, pinned, origin, favorites, restaurants]);
+  }, [f, query, pinned, origin, favorites, restaurants]);
 
   const activeCount =
     [f.delivery, f.maxPrice < MAX_PRICE, f.minRating > 0, !!f.openAt, !!pinned].filter(Boolean).length +
     f.excluded.length +
     f.cuisines.length;
 
-  useEffect(() => setActiveFilters(activeCount), [activeCount, setActiveFilters]);
-
-  // Escape closes the filters window (the map and search handle their own).
-  useEffect(() => {
-    if (panel !== "filters") return;
-    const on = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [panel, setPanel]);
-
   const reset = () => {
-    setF({ ...initial, city });
+    const next = { ...initial, city: f.city };
+    setF(next);
+    setPending(next);
     setQuery("");
+    setDraft("");
     setPinned(null);
   };
 
-  const mapItems = useMemo(() => restaurants.filter((r) => r.city === city), [city, restaurants]);
+  const favOnly = f.sort === "favorites";
+  const mapFavorites = favOnly ? favorites : EMPTY_FAVORITES;
+  // All active filters narrow the markers together with the list; rating stays
+  // visual (highlight/dim) so those restaurants remain visible on the map.
+  const mapItems = useMemo(() => {
+    const mapFilter: Filters = {
+      day: f.day,
+      city: f.city,
+      district: f.district,
+      cuisines: f.cuisines,
+      excluded: f.excluded,
+      maxPrice: f.maxPrice,
+      delivery: f.delivery,
+      minRating: 0,
+      openAt: f.openAt,
+      sort: favOnly ? "favorites" : "rating",
+    };
+    return restaurants.filter((r) => matchesFilters(r, mapFilter, query, mapFavorites));
+  }, [f.day, f.city, f.district, f.cuisines, f.excluded, f.maxPrice, f.delivery, f.openAt, favOnly, query, mapFavorites, restaurants]);
 
-  // Navigating drops `?panel=…`, so the map closes on its own; calling
-  // setPanel(null) here would also pop a history entry and undo the move.
   const pick = (s: string) => {
+    setMapExpanded(false);
     setPinned(null);
     nav(`/restaurant/${s}`);
   };
@@ -167,203 +258,231 @@ export default function Browse() {
   const ctx: BrowseCtx = { f, set, query, setQuery, results, pinned, setPinned, reset, activeCount, setHovered };
 
   return (
-    <>
-      {isIndex && panel === "filters" && (
-        <div className="filters-overlay" onClick={() => setPanel(null)}>
-          <div
-            className="filters-overlay-card glass"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Filtre"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="filters-heading">
-              <div>
-                <strong>Filtrovať ponuku</strong>
-                <span>Prispôsobte si výsledky podľa vašich preferencií</span>
-              </div>
-            </div>
-            <div className="filters-scroll">
-              <div className="primary-filters">
-                <SelectField icon="calendar" label="Deň" value={String(f.day)} onChange={(v) => set({ day: Number(v) })}>
-                  {DAYS.map((d, i) => (
-                    <option key={d.label} value={i}>
-                      {d.label}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField
-                  icon="location"
-                  label="Oblasť"
-                  value={city}
-                  onChange={(v) => {
-                    setCity(v);
-                    set({ district: "Všetky časti" });
-                  }}
-                >
-                  {Object.keys(LOCATIONS).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </SelectField>
-                <SelectField label="Mestská časť" value={f.district} onChange={(v) => set({ district: v })}>
-                  {LOCATIONS[city].map((d) => (
-                    <option key={d}>{d}</option>
-                  ))}
-                </SelectField>
-              </div>
-              <div className="filter-block">
-                <span className="filter-title">Kuchyňa</span>
-                <div className="chips">
-                  {CUISINES.map((c) => (
-                    <button
-                      key={c}
-                      className={`chip ${f.cuisines.includes(c) ? "on" : ""}`}
-                      aria-pressed={f.cuisines.includes(c)}
-                      onClick={() =>
-                        set({ cuisines: f.cuisines.includes(c) ? f.cuisines.filter((x) => x !== c) : [...f.cuisines, c] })
-                      }
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="filter-block">
-                <span className="filter-title">
-                  Bez alergénov <small>(vylúčiť jedlá obsahujúce)</small>
-                </span>
-                <div className="chips allergen-grid">
-                  {ALLERGENS.map((a) => (
-                    <button
-                      key={a.code}
-                      className={`chip ${f.excluded.includes(a.code) ? "on danger" : ""}`}
-                      aria-pressed={f.excluded.includes(a.code)}
-                      onClick={() =>
-                        set({
-                          excluded: f.excluded.includes(a.code)
-                            ? f.excluded.filter((x) => x !== a.code)
-                            : [...f.excluded, a.code],
-                        })
-                      }
-                    >
-                      <b>{a.code}</b> {a.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="advanced-filters">
-                <label className="range-field">
-                  <span>
-                    Max. cena: <strong>{f.maxPrice >= MAX_PRICE ? "bez limitu" : `${f.maxPrice} €`}</strong>
-                  </span>
-                  <input
-                    type="range"
-                    min={6}
-                    max={MAX_PRICE}
-                    step={1}
-                    value={f.maxPrice}
-                    onChange={(e) => set({ maxPrice: Number(e.target.value) })}
-                    aria-label="Maximálna cena"
-                  />
-                </label>
-                <SelectField icon="clock" label="Otvorené o" value={f.openAt} onChange={(v) => set({ openAt: v })}>
-                  <option value="">Kedykoľvek</option>
-                  <option value="now">Teraz</option>
-                  {Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField label="Hodnotenie" value={String(f.minRating)} onChange={(v) => set({ minRating: Number(v) })}>
-                  <option value="0">Akékoľvek hodnotenie</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option
-                      key={n}
-                      value={n}
-                      label={n === 5 ? "5 hviezdičiek" : `${n} ${n === 1 ? "hviezdička" : "hviezdičky"} a viac`}
-                    >
-                      <span className="star-row" aria-hidden="true">
-                        {[1, 2, 3, 4, 5].map((i) => (
-                          <Icon key={i} name="star" size={14} filled={i <= n} />
-                        ))}
-                      </span>
-                      {n === 5 ? "5" : `${n} a viac`}
-                    </option>
-                  ))}
-                </SelectField>
-                <label className="check-field">
-                  <input type="checkbox" checked={f.delivery} onChange={(e) => set({ delivery: e.target.checked })} />
-                  <span className="custom-check">{f.delivery && <Icon name="check" size={14} />}</span>
-                  <Icon name="truck" size={19} /> Len s donáškou
-                </label>
-              </div>
-            </div>
-            <div className="filters-actions">
-              <button
-                className="filters-apply"
-                onClick={() => {
-                  setPanel(null);
-                  setTimeout(
-                    () => feedRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                    50,
-                  );
+    <Localized language={language}><>
+      {isIndex && (
+        <section className="hero">
+          <div className="hero-bg">
+            <div className="hero-orb hero-orb-one" />
+            <div className="hero-orb hero-orb-two" />
+          </div>
+          <div className="hero-inner">
+            <p className="eyebrow">{t("Dobrý obed je bližšie, než si myslíte", language)}</p>
+            <h1>{t("Čo si dáte dnes?", language)}</h1>
+            <p className="hero-copy">{t("Objavte najlepšie denné menu vo vašom okolí. Čerstvé, prehľadné a bez zdĺhavého hľadania.", language)}</p>
+            <div className="search-controls">
+              <Search
+                query={draft}
+                setQuery={(q, apply) => {
+                  setDraft(q);
+                  if (apply) setQuery(q);
                 }}
+                onSubmit={() => {
+                  setQuery(draft);
+                  setTimeout(() => feedRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+                }}
+                onOpen={(s) => nav(`/restaurant/${s}`)} />
+              {geo !== "granted" && (
+                <button
+                  type="button"
+                  className="btn-ghost hero-location"
+                  disabled={geo === "requesting"}
+                  onClick={requestLocation}
+                >
+                  <Icon name="location" size={18} />
+                  {t(geo === "requesting" ? "Zisťujeme polohu…" : "Použiť moju polohu", language)}
+                </button>
+              )}
+              <button
+                className={`hero-filter-button ${filtersOpen ? "active" : ""}`}
+                onClick={toggleFilters}
+                aria-expanded={filtersOpen}
               >
-                <Icon name="check" size={17} /> Použiť filtre ({results.length})
-              </button>
-              <button className="reset-button" onClick={reset}>
-                Zrušiť filtre
+                <Icon name="filter" size={19} />
+                <span>{t("Filtre", language)}</span>
+                {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      <section className={`content-wrap ${slug ? "restaurant-view" : ""}`}>
+      {isIndex && filtersOpen && (
+        <section className="filters-wrap open" aria-label={t("Filtre", language)}>
+          <div className="filters-heading">
+            <div>
+              <strong>{t("Filtrovať ponuku", language)}</strong>
+              <span>{t("Prispôsobte si výsledky podľa vašich preferencií", language)}</span>
+            </div>
+            <button onClick={closeFilters} aria-label={t("Zavrieť filtre", language)}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <div className="primary-filters">
+            <SelectField icon="calendar" label={t("Deň", language)} value={String(panel.day)} onChange={(v) => setPanel({ day: Number(v) })}>
+              {DAYS.map((d, i) => (
+                <option key={d.label} value={i}>
+                  {language === "en" ? new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "numeric" }).format(new Date(`${d.date}T12:00:00`)) : d.label}
+                </option>
+              ))}
+            </SelectField>
+            <div className="field">
+              <button
+                type="button"
+                className="field-button"
+                aria-label={t("Mesto", language)}
+                aria-haspopup="dialog"
+                title={t("Vyhľadať mesto podľa názvu alebo písmena", language)}
+                onClick={() => setCityOpen(true)}
+              >
+                <Icon name="location" size={18} />
+                <span className="field-value">{panel.city}</span>
+                <Icon name="chevron" size={16} />
+              </button>
+            </div>
+            <SelectField label={t("Mestská časť", language)} value={panel.district} onChange={(v) => setPanel({ district: v })}>
+              {(LOCATIONS[panel.city] ?? ["Všetky časti"]).map((d) => (
+                <option key={d} value={d}>{t(d, language)}</option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="filter-block">
+            <span className="filter-title">{t("Kuchyňa", language)}</span>
+            <div className="chips">
+              {CUISINES.map((c) => (
+                <button
+                  key={c}
+                  className={`chip ${panel.cuisines.includes(c) ? "on" : ""}`}
+                  aria-pressed={panel.cuisines.includes(c)}
+                  onClick={() =>
+                    setPanel({ cuisines: panel.cuisines.includes(c) ? panel.cuisines.filter((x) => x !== c) : [...panel.cuisines, c] })
+                  }
+                >
+                  {t(c, language)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="filter-block">
+            <span className="filter-title">
+              {t("Bez alergénov", language)} <small>{t("(vylúčiť jedlá obsahujúce)", language)}</small>
+            </span>
+            <div className="allergen-groups">
+              {ALLERGEN_GROUPS.map((group) => (
+                <div className="allergen-group" key={group.name}>
+                  <span className="allergen-group-title">{t(group.name, language)}</span>
+                  <div className="chips">
+                    {group.allergens.map((a) => (
+                      <button
+                        key={a.code}
+                        className={`chip ${panel.excluded.includes(a.code) ? "on danger" : ""}`}
+                        aria-pressed={panel.excluded.includes(a.code)}
+                        onClick={() =>
+                          setPanel({
+                            excluded: panel.excluded.includes(a.code)
+                              ? panel.excluded.filter((x) => x !== a.code)
+                              : [...panel.excluded, a.code],
+                          })
+                        }
+                      >
+                        {a.code}. {t(a.name, language)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="advanced-filters">
+            <label className="range-field">
+              <span>
+                {t("Max. cena:", language)} <strong>{panel.maxPrice >= MAX_PRICE ? t("bez limitu", language) : `${panel.maxPrice} €`}</strong>
+              </span>
+              <input
+                type="range"
+                min={6}
+                max={MAX_PRICE}
+                step={1}
+                value={panel.maxPrice}
+                onChange={(e) => setPanel({ maxPrice: Number(e.target.value) })}
+                aria-label={t("Maximálna cena", language)}
+              />
+            </label>
+            <SelectField icon="clock" label={t("Otvorené o", language)} value={panel.openAt} onChange={(v) => setPanel({ openAt: v })}>
+              <option value="">{t("Kedykoľvek", language)}</option>
+              <option value="now">{t("Teraz", language)}</option>
+              {Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField label={t("Hodnotenie", language)} value={String(panel.minRating)} onChange={(v) => setPanel({ minRating: Number(v) })}>
+              <option value="0">{t("Akékoľvek hodnotenie", language)}</option>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n} label={language === "en" ? `${n}+ star${n === 1 ? "" : "s"}` : n === 5 ? "5 hviezdičiek" : `${n} ${n === 1 ? "hviezdička" : "hviezdičky"} a viac`}>
+                  {n === 5 ? "★ 5" : `★ ${n} ${language === "en" ? "and up" : "a viac"}`}
+                </option>
+              ))}
+            </SelectField>
+            <label className="check-field">
+              <input type="checkbox" checked={panel.delivery} onChange={(e) => setPanel({ delivery: e.target.checked })} />
+              <span className="custom-check">{panel.delivery && <Icon name="check" size={14} />}</span>
+              <Icon name="truck" size={19} /> {t("Len s donáškou", language)}
+            </label>
+          </div>
+          <div className="filter-actions">
+            <button className="reset-button" onClick={resetPanel}>
+              {t("Zrušiť filtre", language)}
+            </button>
+            <button className="btn-primary filter-apply" onClick={applyFilters}>
+              {t("Použiť filtre", language)} <Icon name="check" size={16} />
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className={`content-wrap ${slug ? "restaurant-view" : mapExpanded ? "map-open" : ""}`}>
         <div className="results-column" ref={feedRef}>
           {geo === "denied" && isIndex && !bannerOff && (
             <div className="geo-banner" role="status">
               <Icon name="location" size={18} />
               <div>
-                <strong>Polohu nemáme k dispozícii</strong>
-                <span>Zobrazujeme okolie centra mesta. Vyberte oblasť v hornej lište alebo vo Filtroch.</span>
+                <strong>{t("Polohu nemáme k dispozícii", language)}</strong>
+                <span>{t("Zobrazujeme okolie centra mesta. Vyberte mesto a mestskú časť v Filtroch.", language)}</span>
               </div>
               <button
                 onClick={() => {
-                  setPanel("filters");
+                  openFilters();
                   setBannerOff(true);
                 }}
               >
-                Vybrať
+                {t("Vybrať", language)}
               </button>
             </div>
           )}
-          {/* Keyed per restaurant so Detail's local state (menu tab, selected
-              day, lightbox) resets between different restaurants, while Browse
-              stays mounted and keeps the filters. */}
-          <Outlet key={slug ?? "index"} context={ctx} />
+          <Outlet context={ctx} />
         </div>
+        {!slug && <MapPanel
+          items={mapItems}
+          selected={slug ?? pinned}
+          hovered={hovered}
+          minRating={f.minRating}
+          expanded={mapExpanded}
+          setExpanded={(expanded) => {
+            setMapExpanded(expanded);
+            if (!expanded) setPinned(null);
+          }}
+          onPick={pick}
+        />}
       </section>
 
-      {isIndex && panel === "map" && (
-        <div className="map-overlay" onClick={() => setPanel(null)}>
-          <div
-            className="map-overlay-card glass"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mapa reštaurácií"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <MapPanel
-              items={mapItems}
-              selected={pinned}
-              hovered={hovered}
-              onPick={pick}
-            />
-          </div>
-        </div>
+      {cityOpen && (
+        <CityPicker
+          value={panel.city}
+          onPick={(city) => setPanel({ city, district: "Všetky časti" })}
+          onClose={() => setCityOpen(false)}
+        />
       )}
-    </>
+    </></Localized>
   );
 }
