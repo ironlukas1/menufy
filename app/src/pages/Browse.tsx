@@ -127,7 +127,7 @@ export default function Browse() {
   const { slug } = useParams();
   const nav = useNavigate();
   const loc = useLocation();
-  const { geo, favorites, userPosition, locationRestored, markLocationApplied, requestLocation, language } = useProto();
+  const { geo, favorites, userPosition, locationRestored, markLocationApplied, requestLocation, loggedIn, language } = useProto();
   const [f, setF] = useState<Filters>(loadFilters);
   const [pending, setPending] = useState<Filters | null>(null);
   const [draft, setDraft] = useState("");
@@ -172,6 +172,14 @@ export default function Browse() {
   useEffect(() => {
     saveFilters(f);
   }, [f]);
+
+  useEffect(() => {
+    if (geo === "unknown") requestLocation();
+  }, [geo, requestLocation]);
+
+  useEffect(() => {
+    if (!loggedIn && f.sort === "favorites") set({ sort: "rating" });
+  }, [loggedIn, f.sort]);
 
   useEffect(() => {
     // A restored position must not overwrite filters the user saved earlier,

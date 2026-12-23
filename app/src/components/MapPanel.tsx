@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleMarker, MapContainer, Marker, Pane, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
+import GoogleMap, { hasGoogleMapsKey } from "./GoogleMap";
 import Icon from "./Icon";
 import type { Restaurant } from "@/data/restaurants";
 import { useProto } from "@/proto/ProtoContext";
@@ -29,7 +30,7 @@ const boundsOf = (items: Restaurant[]) => {
   return points.length ? L.latLngBounds(points).pad(0.3) : null;
 };
 
-function Fit({ items, selected, expanded, user }: { items: Restaurant[]; selected: string | null; expanded: boolean; user: { lat: number; lng: number } | null }) {
+function Fit({ items, selected, user, expanded }: { items: Restaurant[]; selected: string | null; user: { lat: number; lng: number } | null; expanded: boolean }) {
   const map = useMap();
   useEffect(() => {
     const t = setTimeout(() => {
@@ -49,11 +50,11 @@ function Fit({ items, selected, expanded, user }: { items: Restaurant[]; selecte
         /* map already removed */
       }
     };
-  }, [map, items, selected, expanded, user]);
+  }, [map, items, selected, user, expanded]);
   return null;
 }
 
-function Interactive({ on }: { on: boolean }) {
+function Interactive() {
   const map = useMap();
   useEffect(() => {
     const el = map.getContainer();
@@ -61,10 +62,6 @@ function Interactive({ on }: { on: boolean }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [map]);
-  useEffect(() => {
-    const handlers = [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard];
-    handlers.forEach((h) => (on ? h.enable() : h.disable()));
-  }, [map, on]);
   return null;
 }
 
@@ -87,6 +84,9 @@ export default function MapPanel({
 }) {
   const { dark, geo, userPosition, locationError, requestLocation, language } = useProto();
   const user = geo === "granted" ? userPosition : null;
+  const [mapsError, setMapsError] = useState<string | null>(null);
+  const google = hasGoogleMapsKey && !mapsError;
+  const positionedItems = items.filter(validPosition);
   const ratingFilterOn = minRating > 0;
   const matchesRating = (r: Restaurant) => Math.round(r.rating) >= minRating;
 
@@ -120,7 +120,8 @@ export default function MapPanel({
   const openMap = () => setExpanded(true);
 
   return (
-    <Localized language={language}><aside className={`map-card ${expanded ? "expanded" : ""}`} aria-label={t("Mapa reštaurácií", language)}>
+    <Localized language={language}>
+      <aside className={`map-card ${expanded ? "expanded" : ""}`} aria-label={t("Mapa reštaurácií", language)}>
       <div className="map-header">
         <div>
           <span>{t("Mapa reštaurácií", language)}</span>
@@ -132,37 +133,50 @@ export default function MapPanel({
           </small>
         </div>
         {expanded ? (
-          <button className="map-close" onClick={() => setExpanded(false)} aria-label={t("Zavrieť mapu", language)}>
+          <button type="button" className="map-close" onClick={() => setExpanded(false)} aria-label={t("Zavrieť mapu", language)}>
             <Icon name="close" size={18} />
           </button>
         ) : (
-          <button className="map-open-btn" onClick={openMap}>
+          <button type="button" className="map-open-btn" onClick={openMap}>
             <Icon name="map" size={16} /> {t("Otvoriť mapu", language)}
           </button>
         )}
       </div>
-      <div
-        className={`map-canvas ${expanded ? "is-open" : ""} ${dark ? "dark-tiles" : ""}`}
-      >
-        <MapContainer
-          center={[CITY_CENTER.lat, CITY_CENTER.lng]}
-          zoom={13}
-          bounds={boundsOf(items) ?? undefined}
-          boundsOptions={{ maxZoom: 14 }}
-          zoomControl={false}
-          style={{ height: "100%", width: "100%" }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-            className="osm-tiles"
+      <div className={`map-canvas ${expanded ? "is-open" : ""} ${dark ? "dark-tiles" : ""}`}>
+        {google ? (
+          <GoogleMap
+            items={positionedItems}
+            selected={selected}
+            hovered={hovered}
+            user={user}
+            dark={dark}
+            onPick={onPick}
+            onError={setMapsError}
           />
-          {user && Number.isFinite(user.lat) && Number.isFinite(user.lng) && (
-            <Pane name="user-location" style={{ zIndex: 625 }}>
-              <CircleMarker center={[user.lat, user.lng]} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#2f6fe4", fillOpacity: 1 }} />
-            </Pane>
-          )}
-          {items.filter(validPosition).map((r) => (
+        ) : (
+          <MapContainer
+            center={[CITY_CENTER.lat, CITY_CENTER.lng]}
+            zoom={13}
+            bounds={boundsOf(positionedItems) ?? undefined}
+            boundsOptions={{ maxZoom: 14 }}
+            zoomControl={false}
+            style={{ height: "100%", width: "100%" }}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              className="osm-tiles"
+            />
+            {user && Number.isFinite(user.lat) && Number.isFinite(user.lng) && (
+              <Pane name="user-location" style={{ zIndex: 625 }}>
+                <CircleMarker
+                  center={[user.lat, user.lng]}
+                  radius={9}
+                  pathOptions={{ color: "#fff", weight: 3, fillColor: "#2f6fe4", fillOpacity: 1 }}
+                />
+              </Pane>
+            )}
+            {positionedItems.map((r) => (
             <Marker
               key={r.slug + (r.slug === selected)}
               position={[r.lat, r.lng]}
@@ -187,27 +201,33 @@ export default function MapPanel({
               }}
               title={r.name}
             />
-          ))}
-          <Interactive on={expanded} />
-          {expanded && <ZoomControl position="topright" />}
-          <Fit items={items} selected={selected} expanded={expanded} user={user} />
-        </MapContainer>
-        {!expanded && <div className="map-cover" onClick={openMap} aria-hidden="true" />}
-      </div>
-      {expanded && <p className="map-tip" role="status">
-        {geo === "requesting"
-          ? t("Zisťujeme vašu polohu. Povoľte prístup v prehliadači.", language)
-          : locationError ? t(locationError, language)
-            : `${ratingFilterOn ? t("Žlté markery zodpovedajú zvolenému hodnoteniu", language) + ` (${minRating}+). ` : ""}${t("Nájazdom na marker zobrazíte celý názov, kliknutím reštauráciu vyfiltrujete.", language)}`}
-        {geo !== "granted" && (
-          <>
-            {" "}
-            <button type="button" className="inline-link plain" disabled={geo === "requesting"} onClick={requestLocation}>
-            {t(geo === "requesting" ? "Zisťujeme polohu…" : locationError ? "Skúsiť znova" : "Použiť moju polohu", language)}
-            </button>
-          </>
+            ))}
+            <Interactive />
+            <ZoomControl position="topright" />
+            <Fit items={positionedItems} selected={selected} user={user} expanded={expanded} />
+          </MapContainer>
         )}
-      </p>}
-    </aside></Localized>
+      </div>
+      {expanded && (
+        <p className="map-tip" role="status">
+          {geo === "requesting"
+            ? t("Zisťujeme vašu polohu. Povoľte prístup v prehliadači.", language)
+            : locationError
+              ? t(locationError, language)
+              : mapsError
+                ? t(mapsError, language)
+                : `${ratingFilterOn ? t("Žlté markery zodpovedajú zvolenému hodnoteniu", language) + ` (${minRating}+). ` : ""}${t("Nájazdom na marker zobrazíte celý názov, kliknutím reštauráciu vyfiltrujete.", language)}`}
+          {geo !== "granted" && (
+            <>
+              {" "}
+              <button type="button" className="inline-link plain" disabled={geo === "requesting"} onClick={requestLocation}>
+                {t(geo === "requesting" ? "Zisťujeme polohu…" : locationError ? "Skúsiť znova" : "Použiť moju polohu", language)}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      </aside>
+    </Localized>
   );
 }

@@ -1,7 +1,9 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import Icon from "./Icon";
+import DragRail from "./DragRail";
 import { useProto } from "@/proto/ProtoContext";
+import { useUi } from "@/proto/UiContext";
 import { isNative } from "@/native";
 import { t } from "@/data/i18n";
 
@@ -12,6 +14,68 @@ const links = [
   { to: "/owners", label: "Vlastníš reštauráciu?", icon: "store", auth: false, end: false },
   { to: "/settings", label: "Nastavenia", icon: "settings", auth: false, end: false },
 ] as const;
+
+const TAB_ORDER = links.map((link) => link.to);
+
+function tabIndexFor(pathname: string) {
+  const index = TAB_ORDER.findIndex((to) =>
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`),
+  );
+  return index === -1 ? 0 : index;
+}
+
+function useSwipeTabs(swipeTo: (to: string, forward: boolean) => void) {
+  const { panel } = useUi();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (!isNative || panel) return;
+    const blocked =
+      "input, textarea, select, [data-rail-item], .drag-rail, .field-list, .choice-list, .search-menu, .filters-overlay, .map-overlay, .filters-wrap, .map-card, .drawer, .lightbox, [role='slider']";
+    let start: { x: number; y: number } | null = null;
+
+    const onStart = (event: TouchEvent) => {
+      start = null;
+      if (event.touches.length !== 1) return;
+      if ((event.target as HTMLElement | null)?.closest(blocked)) return;
+      start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    };
+
+    const onEnd = (event: TouchEvent) => {
+      const from = start;
+      start = null;
+      const touch = event.changedTouches[0];
+      if (!from || !touch) return;
+      const dx = touch.clientX - from.x;
+      const dy = touch.clientY - from.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      const isTab = TAB_ORDER.includes(pathname as (typeof TAB_ORDER)[number]);
+      let next = tabIndexFor(pathname) + (dx < 0 ? 1 : -1);
+      if (next < 0 && !isTab) next = 0;
+      if (next < 0 || next >= TAB_ORDER.length) return;
+      const swallow = (event: MouseEvent) => {
+        event.stopPropagation();
+        event.preventDefault();
+      };
+      document.addEventListener("click", swallow, true);
+      setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+      swipeTo(TAB_ORDER[next], dx < 0);
+    };
+
+    const onCancel = () => {
+      start = null;
+    };
+
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
+    };
+  }, [swipeTo, pathname, panel]);
+}
 
 function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const loc = useLocation();
@@ -42,8 +106,8 @@ function TopBar() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -86,9 +150,9 @@ function TopBar() {
         <div className="top-bar-inner">
           <Brand />
           <nav className="top-nav" aria-label={t("Hlavná navigácia", language)} ref={navRef}>
-            {links.map((l) => (
-              <NavLink key={l.to} to={l.to} end={l.end} className="top-link">
-                {t(l.label, language)}
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className="top-link">
+                {t(link.label, language)}
               </NavLink>
             ))}
             <span
@@ -119,19 +183,18 @@ function TopBar() {
         </div>
       </header>
 
-      {/* Keep this outside the blurred header; backdrop-filter would otherwise constrain the fixed overlay to the header. */}
       {open && (
         <div className="drawer-backdrop" onClick={() => setOpen(false)}>
-          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+          <aside className="drawer" role="dialog" aria-modal="true" aria-label={t("Menu", language)} onClick={(event) => event.stopPropagation()}>
             <div className="drawer-head">
               <Brand onNavigate={() => setOpen(false)} />
               <button onClick={() => setOpen(false)} aria-label={t("Zavrieť menu", language)}>
                 <Icon name="close" size={20} />
               </button>
             </div>
-            {links.map((l) => (
-              <NavLink key={l.to} to={l.to} end={l.end} className="drawer-link" onClick={() => setOpen(false)}>
-                <Icon name={l.icon} size={19} /> {t(l.label, language)}
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className="drawer-link" onClick={() => setOpen(false)}>
+                <Icon name={link.icon} size={19} /> {t(link.label, language)}
               </NavLink>
             ))}
             <div className="drawer-foot">
@@ -151,16 +214,46 @@ function TopBar() {
 }
 
 function BottomNav() {
+  const { pathname } = useLocation();
   const { language } = useProto();
+  const rail = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const index = tabIndexFor(pathname);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const element = rail.current;
+      if (!element) return;
+      const pad = 5;
+      const gap = 2;
+      const width = (element.clientWidth - pad * 2 - gap * (links.length - 1)) / links.length;
+      setPill({ x: pad + index * (width + gap), w: width });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [index]);
+
   return (
-    <nav className="bottom-nav" aria-label={t("Hlavná navigácia", language)}>
-      {links.map((l) => (
-        <NavLink key={l.to} to={l.to} end={l.end} className="bottom-tab">
-          <Icon name={l.icon} size={22} />
-          <span>{t(l.to === "/owners" ? "Môj podnik" : l.label, language)}</span>
+    <DragRail className="bottom-nav" label={t("Hlavná navigácia", language)} role="navigation" railRef={rail}>
+      <span
+        className="bottom-pill"
+        style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { opacity: 0 }}
+        aria-hidden="true"
+      />
+      {links.map((link, i) => (
+        <NavLink
+          key={link.to}
+          to={link.to}
+          end={link.end}
+          className={`bottom-tab${index === i ? " active" : ""}`}
+          data-rail-item=""
+        >
+          <Icon name={link.icon} size={22} filled={index === i && link.icon === "heart"} />
+          <span>{t(link.to === "/owners" ? "Môj podnik" : link.label, language)}</span>
         </NavLink>
       ))}
-    </nav>
+    </DragRail>
   );
 }
 
@@ -197,9 +290,8 @@ class RouteBoundary extends Component<{ children: ReactNode; language: "sk" | "e
   static getDerivedStateFromError(error: Error) {
     return { error, id: errorId() };
   }
-  componentDidCatch(e: unknown) {
-    // Details are for the console only; users get a generic message and an ID.
-    console.error(`[menufy] Chyba stránky (${this.state.id})`, e);
+  componentDidCatch(error: unknown) {
+    console.error(`[menufy] Chyba stránky (${this.state.id})`, error);
   }
   render() {
     const { error, id } = this.state;
@@ -214,16 +306,54 @@ class RouteBoundary extends Component<{ children: ReactNode; language: "sk" | "e
   }
 }
 
+function useSwipeTransition() {
+  const nav = useNavigate();
+  const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
+  const [dir, setDir] = useState<"next" | "prev">("next");
+  const timers = useRef<number[]>([]);
+
+  useEffect(
+    () => () => {
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+    },
+    [],
+  );
+
+  const swipeTo = useCallback(
+    (to: string, forward: boolean) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        nav(to);
+        return;
+      }
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+      setDir(forward ? "next" : "prev");
+      setPhase("out");
+      timers.current = [
+        window.setTimeout(() => {
+          nav(to);
+          setPhase("in");
+          timers.current = [window.setTimeout(() => setPhase("idle"), 320)];
+        }, 160),
+      ];
+    },
+    [nav],
+  );
+
+  return { phase, dir, swipeTo };
+}
+
 export default function Layout() {
   const loc = useLocation();
   const { language } = useProto();
+  const { phase, dir, swipeTo } = useSwipeTransition();
+  useSwipeTabs(swipeTo);
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [loc.pathname]);
   return (
     <div className="app-shell">
       <TopBar />
-      <main>
+      <main className={phase === "idle" ? undefined : `swipe-${phase}-${dir}`}>
         <RouteBoundary key={loc.pathname} language={language}>
           <Outlet />
         </RouteBoundary>

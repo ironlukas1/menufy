@@ -8,7 +8,9 @@ import Saved from "@/pages/Saved";
 import Notifications from "@/pages/Notifications";
 import Owners from "@/pages/Owners";
 import { RestaurantProvider } from "@/proto/RestaurantContext";
+import { UiProvider } from "@/proto/UiContext";
 import Settings from "@/pages/Settings";
+import Account from "@/pages/Account";
 import { ForgotPassword, Login, ResetPassword, Verified } from "@/pages/Auth";
 import { Privacy, Terms } from "@/pages/Legal";
 
@@ -17,6 +19,7 @@ export default function App() {
     <ProtoProvider>
       <RestaurantProvider>
       <BrowserRouter>
+        <UiProvider>
         <Routes>
           <Route element={<Layout />}>
             <Route element={<Browse />}>
@@ -26,6 +29,7 @@ export default function App() {
             <Route path="saved" element={<RequireAuth><Saved /></RequireAuth>} />
             <Route path="notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
             <Route path="owners" element={<Owners />} />
+            <Route path="account" element={<Account />} />
             <Route path="settings" element={<Settings />} />
             <Route path="terms" element={<Terms />} />
             <Route path="privacy" element={<Privacy />} />
@@ -36,6 +40,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </UiProvider>
       </BrowserRouter>
       </RestaurantProvider>
     </ProtoProvider>
